@@ -24,10 +24,10 @@ DRY_RUN_OVERRIDES = {
 }
 
 
-def prepare_chunks(decisions, chunker, keep_headers: bool = False) -> tuple[list, int]:
+def prepare_chunks(decisions, chunker, keep_headers: bool = False) -> tuple[list, int, int]:
     chunks = [chunk for decision in decisions for chunk in chunker.chunk(decision)]
     if keep_headers:
-        return chunks, 0
+        return chunks, 0, 0
     return drop_header_chunks(chunks)
 
 
@@ -54,8 +54,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.dry_run:
         config = {**config, **DRY_RUN_OVERRIDES}
     chunker = build_component("chunker", config["chunker"])
-    chunks, header_fixed = prepare_chunks(decisions, chunker, args.keep_headers)
-    print(f"{len(decisions)} karar -> {len(chunks)} parça ({header_fixed} künye parçası temizlendi/atıldı)")
+    chunks, trimmed, dropped = prepare_chunks(decisions, chunker, args.keep_headers)
+    print(f"{len(decisions)} karar -> {len(chunks)} parça (künye: {trimmed} kırpıldı, {dropped} atıldı)")
 
     embedder = build_component("embedder", config["embedder"])
     vector_store = build_component("vector_store", config["vector_store"])

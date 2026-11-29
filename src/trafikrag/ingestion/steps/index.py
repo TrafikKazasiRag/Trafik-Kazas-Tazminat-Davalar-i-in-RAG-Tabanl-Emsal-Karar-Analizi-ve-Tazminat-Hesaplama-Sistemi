@@ -14,7 +14,7 @@ from trafikrag.retrieval.topics import classify_topic
 
 # Künye satırları: mahkeme, esas/karar no, dava ve tarih bilgileri. Uzun satırlar (dava metni) künye sayılmaz.
 _HEADER_LINE = re.compile(
-    r"^(ESAS\s*NO|KARAR\s*NO|DAVA\s*TARİHİ|KARAR\s*TARİHİ|DAVA|NUMARASI|MAHKEMESİ)\b",
+    r"^(ESAS\s*NO|KARAR\s*NO|DAVA\s*TARİHİ|KARAR\s*TARİHİ|DAVA|NUMARASI|MAHKEMESİ)\s*:",
     re.IGNORECASE,
 )
 _HEADER_SCAN_LINES = 40
@@ -23,33 +23,41 @@ MIN_CHUNK_CHARS = 200  # künye atıldıktan sonra bundan kısa kalan ilk olay p
 
 
 def strip_header(text: str) -> str:
-    """Kararın başındaki künye bloğunu (T.C., mahkeme, esas/karar no, dava, tarih) atar."""
+    """Kararın başındaki künye bloğunu (T.C., mahkeme, esas/karar no, dava, tarih) atar.
+
+    Yalnızca ilk blok taranır: uzun bir satıra (anlatım metni) gelince tarama durur.
+    """
     lines = text.split("\n")
     last = -1
     for index, line in enumerate(lines[:_HEADER_SCAN_LINES]):
         stripped = line.strip()
-        if len(stripped) <= _HEADER_LINE_MAX_CHARS and _HEADER_LINE.match(stripped):
+        if len(stripped) > _HEADER_LINE_MAX_CHARS:
+            break
+        if _HEADER_LINE.match(stripped):
             last = index
     return "\n".join(lines[last + 1 :]).strip() if last >= 0 else text
 
 
-def drop_header_chunks(chunks: list[Chunk]) -> tuple[list[Chunk], int]:
+def drop_header_chunks(chunks: list[Chunk]) -> tuple[list[Chunk], int, int]:
     """Bölümün ilk parçasındaki künyeyi temizler; geriye anlamlı metin kalmazsa parçayı atar.
 
-    Dönüş: (temizlenmiş parçalar, atılan ya da kırpılan parça sayısı).
+    Dönüş: (temizlenmiş parçalar, metni kırpılan parça sayısı, tamamen atılan parça sayısı).
     """
     result: list[Chunk] = []
-    changed = 0
+    trimmed = 0
+    dropped = 0
     for chunk in chunks:
         if chunk.section_kind != "olay" or chunk.metadata.get("part") != 0:
             result.append(chunk)
             continue
         text = strip_header(chunk.text)
+        if len(text) < MIN_CHUNK_CHARS:
+            dropped += 1
+            continue
         if text != chunk.text:
-            changed += 1
-        if len(text) >= MIN_CHUNK_CHARS:
-            result.append(Chunk(chunk.id, chunk.decision_id, chunk.section_kind, text, chunk.metadata))
-    return result, changed
+            trimmed += 1
+        result.append(Chunk(chunk.id, chunk.decision_id, chunk.section_kind, text, chunk.metadata))
+    return result, trimmed, dropped
 
 
 def read_decisions_jsonl(path: Path) -> list[Decision]:

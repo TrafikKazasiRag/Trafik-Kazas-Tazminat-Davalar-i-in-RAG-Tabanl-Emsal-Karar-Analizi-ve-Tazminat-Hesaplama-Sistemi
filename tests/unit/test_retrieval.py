@@ -191,10 +191,28 @@ def test_header_strip_and_drop():
     only_header = Chunk("d:olay:0", "d", "olay", header, {"part": 0})
     with_body = Chunk("e:olay:0", "e", "olay", header + body, {"part": 0})
     other = Chunk("e:gerekce:0", "e", "gerekce", "ESAS NO: 1\nKARAR NO: 2\n" + body, {"part": 0})
-    kept, changed = drop_header_chunks([only_header, with_body, other])
+    kept, trimmed, dropped = drop_header_chunks([only_header, with_body, other])
     assert [c.id for c in kept] == ["e:olay:0", "e:gerekce:0"]
     assert kept[0].text == body.strip() and kept[1] is other
-    assert changed == 2
+    assert (trimmed, dropped) == (1, 1)
+
+
+def test_strip_header_keeps_narrative_lines_starting_with_dava():
+    from trafikrag.ingestion.steps.index import strip_header
+
+    text = (
+        "ESAS NO: 2018/1\nKARAR NO: 2020/2\n"
+        "Dava konusu kaza nedeniyle maddi ve manevi tazminat talebine ilişkindir.\n"
+        "Davacı vekili dava dilekçesinde kazada yaralandığını belirtmiştir.\n"
+        "DAVA konusu olayda kusur oranı tartışmalıdır.\n"
+    )
+    result = strip_header(text)
+    assert result.startswith("Dava konusu kaza nedeniyle")
+    assert "Davacı vekili" in result and "DAVA konusu olayda" in result
+    # künye bloğundan sonra uzun anlatım satırı gelince tarama durur, sonraki "DAVA:" satırı silinmez
+    long_line = "Davacı vekili " + "kazada yaralandığını belirtmiştir " * 6
+    text2 = f"KARAR NO: 1/2\n{long_line}\nDAVA: sonradan geçen satır\nson"
+    assert strip_header(text2) == f"{long_line}\nDAVA: sonradan geçen satır\nson"
 
 
 def test_read_decisions_jsonl_roundtrip(tmp_path):
