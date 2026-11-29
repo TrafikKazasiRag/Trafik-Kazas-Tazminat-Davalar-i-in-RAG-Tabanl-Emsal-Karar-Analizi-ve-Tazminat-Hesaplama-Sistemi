@@ -179,3 +179,55 @@ def test_index_chunks_writes_to_both_stores_in_batches():
     with pytest.raises(ValueError):
         index_chunks(chunks, FakeEmbedder(4), store, batch_size=0)
 
+
+
+def test_header_strip_and_drop():
+    from trafikrag.ingestion.steps.index import drop_header_chunks, strip_header
+
+    header = "T.C.\nİSTANBUL\nESAS NO: 2018/1\nKARAR NO: 2020/2\nDAVA: Tazminat\nKARAR TARİHİ: 01/01/2020\n"
+    body = "Davacı vekili dava dilekçesinde kazada yaralandığını belirterek tazminat talep etmiştir. " * 4
+    assert strip_header(header + body) == body.strip()
+    assert strip_header(body) == body  # künye yoksa dokunulmaz
+    only_header = Chunk("d:olay:0", "d", "olay", header, {"part": 0})
+    with_body = Chunk("e:olay:0", "e", "olay", header + body, {"part": 0})
+    other = Chunk("e:gerekce:0", "e", "gerekce", "ESAS NO: 1\nKARAR NO: 2\n" + body, {"part": 0})
+    kept, changed = drop_header_chunks([only_header, with_body, other])
+    assert [c.id for c in kept] == ["e:olay:0", "e:gerekce:0"]
+    assert kept[0].text == body.strip() and kept[1] is other
+    assert changed == 2
+
+
+def test_read_decisions_jsonl_roundtrip(tmp_path):
+    from trafikrag.domain.decision import Decision, Section
+    from trafikrag.ingestion.steps.index import read_decisions_jsonl, write_decisions_jsonl
+
+    decision = Decision("k1", "9. HD", "2018/1", "2020/2", "2020-01-01", "u", [Section("hukum", "destekten yoksun kalma")])
+    path = write_decisions_jsonl([decision], tmp_path / "d.jsonl")
+    assert read_decisions_jsonl(path) == [decision]
+
+
+def test_boost_reorders_without_filtering():
+    from trafikrag.retrieval.boost import apply_boost
+
+    a = ScoredChunk(Chunk("a", "d1", "hukum", "t", {"topics": ["hasar"], "court": "İstanbul BAM"}), 1.0)
+    b = ScoredChunk(Chunk("b", "d2", "hukum", "t", {"topics": ["yaralanma"], "court": "Yargıtay 17. Hukuk Dairesi"}), 0.9)
+    weights = {"topic": 0.2, "court_level": {"yargıtay": 0.1}}
+    assert [r.chunk.id for r in apply_boost([a, b], "yaralanma", weights)] == ["b", "a"]
+    assert apply_boost([a, b], None, {"topic": 0.2}) == [a, b]
+    assert apply_boost([a, b], "yaralanma", None) == [a, b]
+    assert len(apply_boost([a, b], "olum", weights)) == 2
+
+
+def test_retriever_boost_uses_case_type():
+    chunks = [
+        Chunk("c1", "d1", "hukum", "araç kusur", {"topics": ["hasar"]}),
+        Chunk("c2", "d2", "hukum", "araç kusur oranı", {"topics": ["olum"]}),
+        Chunk("c3", "d3", "hukum", "tedavi", {}),
+        Chunk("c4", "d4", "hukum", "bakıcı", {}),
+    ]
+    embedder = _KeywordEmbedder()
+    store = memory.build({})
+    store.add(chunks, embedder.embed([c.text for c in chunks]))
+    retriever = Retriever(embedder, store, mode="vector", top_k=4, boost_weights={"topic": 5.0})
+    assert retriever.retrieve("araç")[0].chunk.id == "c1"
+    assert retriever.retrieve("araç", case_type="olum")[0].chunk.id == "c2"
