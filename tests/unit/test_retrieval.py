@@ -215,6 +215,20 @@ def test_strip_header_keeps_narrative_lines_starting_with_dava():
     assert strip_header(text2) == f"{long_line}\nDAVA: sonradan geçen satır\nson"
 
 
+def test_strip_header_mixed_case_turkish():
+    from trafikrag.ingestion.steps.index import strip_header
+
+    assert strip_header("Dava Tarihi: 01/01/2020\nMahkemesi: Ankara\nGerçek metin") == "Gerçek metin"
+
+
+def test_boost_negative_scores_still_rise():
+    from trafikrag.retrieval.boost import apply_boost
+
+    a = ScoredChunk(Chunk("a", "d1", "hukum", "t", {}), -1.0)
+    b = ScoredChunk(Chunk("b", "d2", "hukum", "t", {"topics": ["olum"]}), -1.1)
+    assert [r.chunk.id for r in apply_boost([a, b], "olum", {"topic": 0.2})] == ["b", "a"]
+
+
 def test_read_decisions_jsonl_roundtrip(tmp_path):
     from trafikrag.domain.decision import Decision, Section
     from trafikrag.ingestion.steps.index import read_decisions_jsonl, write_decisions_jsonl

@@ -14,7 +14,8 @@ from trafikrag.retrieval.topics import classify_topic
 
 # Künye satırları: mahkeme, esas/karar no, dava ve tarih bilgileri. Uzun satırlar (dava metni) künye sayılmaz.
 _HEADER_LINE = re.compile(
-    r"^(ESAS\s*NO|KARAR\s*NO|DAVA\s*TARİHİ|KARAR\s*TARİHİ|DAVA|NUMARASI|MAHKEMESİ)\s*:",
+    # [İIiı]: re.IGNORECASE Türkçe İ/ı eşlemesini yapmaz ("Dava Tarihi" gibi karma harfli künyeler için)
+    r"^(ESAS\s*NO|KARAR\s*NO|DAVA\s*TAR[İIiı]H[İIiı]|KARAR\s*TAR[İIiı]H[İIiı]|DAVA|NUMARASI|MAHKEMES[İIiı])\s*:",
     re.IGNORECASE,
 )
 _HEADER_SCAN_LINES = 40

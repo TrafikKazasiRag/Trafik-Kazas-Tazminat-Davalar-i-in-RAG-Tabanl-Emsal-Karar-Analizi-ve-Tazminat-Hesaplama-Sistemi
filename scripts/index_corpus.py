@@ -48,7 +48,7 @@ def main(argv: list[str] | None = None) -> int:
         print("Veri hattı çalışıyor...")
         run_pipeline(config)
     decisions = read_decisions_jsonl(decisions_path)
-    if args.limit:
+    if args.limit is not None:
         decisions = decisions[: args.limit]
 
     if args.dry_run:

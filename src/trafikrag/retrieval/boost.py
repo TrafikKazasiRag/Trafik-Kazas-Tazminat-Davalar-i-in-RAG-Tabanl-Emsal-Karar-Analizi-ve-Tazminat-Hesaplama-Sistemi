@@ -35,9 +35,11 @@ def apply_boost(
     """Skorları çarpanla artırıp yeniden sıralar; ağırlık yoksa listeyi olduğu gibi döner."""
     if not weights:
         return candidates
-    boosted = [
-        ScoredChunk(item.chunk, item.score * boost_factor(item.chunk, case_type, weights))
-        for item in candidates
-    ]
+    boosted = []
+    for item in candidates:
+        factor = boost_factor(item.chunk, case_type, weights)
+        # negatif skorda (reranker logit'i) çarpan skoru kötüleştirir; bölerek yükseltiriz
+        score = item.score * factor if item.score >= 0 else item.score / factor
+        boosted.append(ScoredChunk(item.chunk, score))
     boosted.sort(key=lambda item: item.score, reverse=True)
     return boosted
