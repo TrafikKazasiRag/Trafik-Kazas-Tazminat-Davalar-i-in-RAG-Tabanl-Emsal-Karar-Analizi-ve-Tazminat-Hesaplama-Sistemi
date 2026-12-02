@@ -93,19 +93,12 @@ def analyze_case(request: AnalyzeRequest) -> dict[str, Any]:
     comp = dict(analysis_res.compensation or {})
     costs = dict(analysis_res.costs or {})
     warnings = list(analysis_res.warnings or [])
+    errors = list(comp.get("errors") or [])
 
-    # #44 / #27 merge edilene kadar eksik alan uyarıları
-    missing_fields = []
-    if request.accident_date is None:
-        missing_fields.append("Kaza tarihi girilmedi.")
-    if request.age is None:
-        missing_fields.append("Kaza anındaki yaş girilmedi.")
-    if request.monthly_income is None:
-        missing_fields.append("Aylık gelir bilgisi girilmedi.")
-    if request.disability_rate is None:
-        missing_fields.append("Maluliyet oranı girilmedi.")
+    if request.age is None and "Kaza anındaki yaş girilmedi." not in warnings:
+        warnings.append("Kaza anındaki yaş girilmedi.")
 
-    warnings.extend(missing_fields)
+    has_errors = len(errors) > 0
 
     calculation_results = {
         "summary": analysis_res.summary,
@@ -113,6 +106,7 @@ def analyze_case(request: AnalyzeRequest) -> dict[str, Any]:
         "costs": costs,
         "risk": "henüz hesaplanmıyor",
         "warnings": warnings,
+        "errors": errors,
     }
 
     case_summary = {
@@ -149,8 +143,10 @@ def analyze_case(request: AnalyzeRequest) -> dict[str, Any]:
     }
 
     return {
-        "status": "success",
-        "message": "Hesaplama tamamlandı.",
+        "status": "error" if has_errors else "success",
+        "message": (
+            analysis_res.summary if has_errors else "Hesaplama tamamlandı."
+        ),
         "case_summary": case_summary,
         "calculation_results": calculation_results,
         "precedent_citations": [],

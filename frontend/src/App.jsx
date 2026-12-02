@@ -27,9 +27,29 @@ const INCOME_BASIS_LABELS = {
   brut: 'Brüt Gelir',
 };
 
+const RULE_VERSION_LABELS = {
+  genel_sartlar_2021: 'ZMSS Genel Şartları (TRH-2010, %1,65 teknik iskonto)',
+  yargitay_4hd_trh2010_progresif_rant:
+    'Yargıtay 4. HD Yöntemi (TRH-2010, Progresif Rant %10 artış / %10 iskonto)',
+  'karsilastirmali (varsayilan: genel_sartlar_2021)':
+    'ZMSS Genel Şartları (TRH-2010, %1,65 iskonto) — Yargıtay yöntemiyle karşılaştırmalı',
+  'karsilastirmali (varsayilan: yargitay_4hd_trh2010_progresif_rant)':
+    'Yargıtay 4. HD Yöntemi (TRH-2010, Progresif Rant) — ZMSS Genel Şartları ile karşılaştırmalı',
+};
+
+const METHOD_COMPARISON_LABELS = {
+  genel_sartlar: 'ZMSS Genel Şartları (TRH-2010, %1,65 iskonto)',
+  yargitay: 'Yargıtay 4. HD (TRH-2010, Progresif Rant)',
+};
+
+function formatRuleVersion(ruleVersion) {
+  if (!ruleVersion) return 'Hesaplama yöntemi belirtilmedi';
+  return RULE_VERSION_LABELS[ruleVersion] || ruleVersion;
+}
+
 function formatCurrencyTR(value) {
   if (value === null || value === undefined || value === '' || Number.isNaN(Number(value))) {
-    return '—';
+    return 'Hesaplanmadı';
   }
   return `${Number(value).toLocaleString('tr-TR', {
     minimumFractionDigits: 2,
@@ -141,6 +161,8 @@ export default function App() {
   const comp = result?.calculation_results?.compensation;
   const costs = result?.calculation_results?.costs;
   const warnings = result?.calculation_results?.warnings || [];
+  const engineErrors = result?.calculation_results?.errors || comp?.errors || [];
+  const methodComparison = comp?.method_comparison || null;
   const caseSummary = result?.case_summary || {};
   const todayFormatted = new Date().toLocaleDateString('tr-TR');
 
@@ -159,7 +181,7 @@ export default function App() {
                 Trafik Kazası Bedensel Zarar Hesaplama
               </span>
               <span className="text-xs text-[#566070]">
-                TRH-2010 Yaşam Tablosu ve Yargıtay Aktüerya Esasları
+                TRH-2010 Yaşam Tablosu, ZMSS Genel Şartları ve Yargıtay Aktüerya Esasları
               </span>
             </button>
           </div>
@@ -230,8 +252,8 @@ export default function App() {
                 <div className="text-xs font-semibold text-[#1F3A5F] tabular-nums">Adım 2</div>
                 <div className="text-sm font-semibold text-[#1B2430]">Aktüeryal Hesaplama</div>
                 <p className="text-xs text-[#566070] leading-relaxed">
-                  TRH-2010 bakiye ömür tablosu ve yerleşik Yargıtay formülleriyle zarar kalemleri
-                  hesaplanır.
+                  TRH-2010 bakiye ömür tablosu, ZMSS Genel Şartları ve Yargıtay esaslarıyla zarar
+                  kalemleri hesaplanır.
                 </p>
               </div>
               <div className="bg-[#F6F7F9] border border-[#D9DEE5] rounded-[4px] p-4 space-y-1.5">
@@ -621,6 +643,20 @@ export default function App() {
                 </button>
               </div>
 
+              {/* Motor Doğrulama Hataları */}
+              {engineErrors.length > 0 && (
+                <div className="bg-[#FFF6E5] border border-[#C98A2E] rounded-[4px] p-4 space-y-2 text-[#4A3500] print-block">
+                  <h3 className="font-serif-heading text-sm text-[#4A3500]">
+                    Doğrulama Hatası (Hesaplama Yapılamadı)
+                  </h3>
+                  <ul className="list-disc pl-5 space-y-1 text-xs leading-relaxed">
+                    {engineErrors.map((errMsg, idx) => (
+                      <li key={idx}>{errMsg}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
               {/* 1. Eksik / Varsayılan Bilgi Uyarıları (Yalnızca Sarı Ton) */}
               {warnings.length > 0 && (
                 <div className="bg-[#FFF6E5] border border-[#E6C88A] rounded-[4px] p-4 space-y-2 text-[#4A3500] print-block">
@@ -673,7 +709,8 @@ export default function App() {
                     <div>
                       <dt className="text-[#566070]">Aylık Gelir</dt>
                       <dd className="font-medium text-[#1B2430] mt-0.5 tabular-nums">
-                        {caseSummary.monthly_income !== null
+                        {caseSummary.monthly_income !== null &&
+                        caseSummary.monthly_income !== undefined
                           ? `${formatCurrencyTR(caseSummary.monthly_income)} (${
                               INCOME_BASIS_LABELS[caseSummary.income_basis] || 'Belirtilmedi'
                             })`
@@ -683,7 +720,8 @@ export default function App() {
                     <div>
                       <dt className="text-[#566070]">Maluliyet Oranı</dt>
                       <dd className="font-medium text-[#1B2430] mt-0.5 tabular-nums">
-                        {caseSummary.disability_rate !== null
+                        {caseSummary.disability_rate !== null &&
+                        caseSummary.disability_rate !== undefined
                           ? `%${(Number(caseSummary.disability_rate) * 100).toLocaleString('tr-TR')}`
                           : 'Belirtilmedi'}
                       </dd>
@@ -691,7 +729,8 @@ export default function App() {
                     <div>
                       <dt className="text-[#566070]">Geçici İş Göremezlik</dt>
                       <dd className="font-medium text-[#1B2430] mt-0.5 tabular-nums">
-                        {caseSummary.temporary_incapacity_months !== null
+                        {caseSummary.temporary_incapacity_months !== null &&
+                        caseSummary.temporary_incapacity_months !== undefined
                           ? `${Number(caseSummary.temporary_incapacity_months).toLocaleString('tr-TR')} ay`
                           : 'Belirtilmedi'}
                       </dd>
@@ -699,7 +738,8 @@ export default function App() {
                     <div>
                       <dt className="text-[#566070]">Davacı Kusur Oranı</dt>
                       <dd className="font-medium text-[#1B2430] mt-0.5 tabular-nums">
-                        {caseSummary.plaintiff_fault !== null
+                        {caseSummary.plaintiff_fault !== null &&
+                        caseSummary.plaintiff_fault !== undefined
                           ? `%${(Number(caseSummary.plaintiff_fault) * 100).toLocaleString('tr-TR')}`
                           : 'Belirtilmedi'}
                       </dd>
@@ -711,7 +751,9 @@ export default function App() {
               {/* 3. Kalem Kalem Tutar Tablosu */}
               <div className="space-y-2.5 print-block">
                 <h3 className="font-serif-heading text-base text-[#1B2430]">
-                  {warnings.length > 0 ? '3. Kalem Kalem Tazminat Tablosu' : '2. Kalem Kalem Tazminat Tablosu'}
+                  {warnings.length > 0
+                    ? '3. Kalem Kalem Tazminat Tablosu'
+                    : '2. Kalem Kalem Tazminat Tablosu'}
                 </h3>
                 <div className="overflow-x-auto border border-[#D9DEE5] rounded-[4px]">
                   <table className="w-full text-left border-collapse text-xs sm:text-sm">
@@ -728,10 +770,10 @@ export default function App() {
                           Sürekli İş Göremezlik (Kalıcı Maluliyet)
                         </td>
                         <td className="py-3 px-4 text-xs text-[#566070]">
-                          TBK m. 54/3, TRH-2010 Yaşam Tablosu, Progresif Rant (%10 artış / %10 iskonto)
+                          TBK m. 54/3 — {formatRuleVersion(comp.rule_version)}
                         </td>
                         <td className="py-3 px-4 text-right font-medium text-[#1B2430] tabular-nums">
-                          {formatCurrencyTR(comp.items?.permanent_disability?.amount || 0)}
+                          {formatCurrencyTR(comp.items?.permanent_disability?.amount)}
                         </td>
                       </tr>
                       <tr>
@@ -742,10 +784,11 @@ export default function App() {
                           TBK m. 54/2, Tedavi ve İyileşme Süresi Gelir Kaybı Esası
                         </td>
                         <td className="py-3 px-4 text-right font-medium text-[#1B2430] tabular-nums">
-                          {formatCurrencyTR(comp.items?.temporary_disability?.amount || 0)}
+                          {formatCurrencyTR(comp.items?.temporary_disability?.amount)}
                         </td>
                       </tr>
                       {caseSummary.non_pecuniary_claim !== null &&
+                        caseSummary.non_pecuniary_claim !== undefined &&
                         Number(caseSummary.non_pecuniary_claim) > 0 && (
                           <tr>
                             <td className="py-3 px-4 font-medium text-[#1B2430]">
@@ -764,19 +807,44 @@ export default function App() {
                           Toplam Hesaplanan Net Maddi Tazminat
                         </td>
                         <td className="py-3 px-4 text-right text-[#1F3A5F] tabular-nums">
-                          {formatCurrencyTR(comp.net_total || 0)}
+                          {formatCurrencyTR(comp.net_total)}
                         </td>
                       </tr>
                     </tbody>
                   </table>
                 </div>
+
+                {methodComparison && Object.keys(methodComparison).length > 0 && (
+                  <div className="bg-[#F6F7F9] border border-[#D9DEE5] rounded-[4px] p-4 space-y-2 text-xs">
+                    <div className="font-semibold text-[#1B2430]">
+                      Yöntem Karşılaştırması (Net Maddi Tazminat)
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {Object.entries(methodComparison).map(([key, detail]) => (
+                        <div
+                          key={key}
+                          className="bg-[#FFFFFF] border border-[#D9DEE5] rounded-[4px] p-3 flex items-center justify-between gap-2"
+                        >
+                          <span className="text-[#566070]">
+                            {METHOD_COMPARISON_LABELS[key] || key}
+                          </span>
+                          <span className="font-semibold text-[#1B2430] tabular-nums">
+                            {formatCurrencyTR(detail?.net_total)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* 4. Dava Masrafları */}
-              {costs && (
+              {costs && Object.keys(costs).length > 0 && (
                 <div className="space-y-2.5 print-block">
                   <h3 className="font-serif-heading text-base text-[#1B2430]">
-                    {warnings.length > 0 ? '4. Yargılama Giderleri ve Harçlar' : '3. Yargılama Giderleri ve Harçlar'}
+                    {warnings.length > 0
+                      ? '4. Yargılama Giderleri ve Harçlar'
+                      : '3. Yargılama Giderleri ve Harçlar'}
                   </h3>
                   <div className="overflow-x-auto border border-[#D9DEE5] rounded-[4px]">
                     <table className="w-full text-left border-collapse text-xs sm:text-sm">
@@ -823,7 +891,9 @@ export default function App() {
               {/* 5. Emsal Kararlar */}
               <div className="space-y-2.5 print-block">
                 <h3 className="font-serif-heading text-base text-[#1B2430]">
-                  {warnings.length > 0 ? '5. Emsal Yargıtay Kararları' : '4. Emsal Yargıtay Kararları'}
+                  {warnings.length > 0
+                    ? '5. Emsal Yargıtay Kararları'
+                    : '4. Emsal Yargıtay Kararları'}
                 </h3>
                 {result?.precedent_citations && result.precedent_citations.length > 0 ? (
                   <div className="space-y-3">
@@ -850,15 +920,32 @@ export default function App() {
               {/* 6. Hesabın Dayanakları ve Yasal Uyarı */}
               <div className="space-y-2.5 print-block">
                 <h3 className="font-serif-heading text-base text-[#1B2430]">
-                  {warnings.length > 0 ? '6. Hesabın Dayanakları ve Hukuki Çerçeve' : '5. Hesabın Dayanakları ve Hukuki Çerçeve'}
+                  {warnings.length > 0
+                    ? '6. Hesabın Dayanakları ve Hukuki Çerçeve'
+                    : '5. Hesabın Dayanakları ve Hukuki Çerçeve'}
                 </h3>
                 <div className="bg-[#F6F7F9] border border-[#D9DEE5] rounded-[4px] p-4 text-xs text-[#566070] leading-relaxed space-y-2">
                   <p>
-                    <strong className="text-[#1B2430] font-medium">Mevzuat ve Tablo Esası:</strong>{' '}
-                    Hesaplamada 6098 sayılı Türk Borçlar Kanunu'nun 54. maddesi, 2918 sayılı
-                    Karayolları Trafik Kanunu hükümleri, TRH-2010 Ulusal Mortalite Tablosu ve
-                    Yargıtay Hukuk Genel Kurulu'nun yerleşik progresif rant (%10 artırım / %10
-                    iskonto) yöntemi esas alınmıştır.
+                    <strong className="text-[#1B2430] font-medium">
+                      Uygulanan Yöntem ve Mevzuat:
+                    </strong>{' '}
+                    Hesaplamada 6098 sayılı TBK m. 54 ve 2918 sayılı KTK çerçevesinde{' '}
+                    <strong className="text-[#1B2430] font-medium">
+                      {formatRuleVersion(comp.rule_version)}
+                    </strong>{' '}
+                    esas alınmıştır.
+                    {comp.disability_regulation && (
+                      <>
+                        {' '}
+                        Maluliyet tespit mevzuatı: {comp.disability_regulation}.
+                      </>
+                    )}
+                    {comp.parameter_version && (
+                      <>
+                        {' '}
+                        (Parametre sürümü: {comp.parameter_version})
+                      </>
+                    )}
                   </p>
                   <p>
                     <strong className="text-[#1B2430] font-medium">Bilgilendirme Niteliği:</strong>{' '}
