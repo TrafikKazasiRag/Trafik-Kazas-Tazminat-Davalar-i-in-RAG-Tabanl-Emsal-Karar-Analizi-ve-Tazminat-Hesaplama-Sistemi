@@ -1,12 +1,15 @@
 EXP ?= default
 
-.PHONY: install db run test ingest eval
+.PHONY: install db migrate run test ingest eval
 
 install:
 	pip install -e ".[dev]"
 
 db:
 	docker compose up -d db
+
+migrate:
+	alembic upgrade head
 
 run:
 	uvicorn trafikrag.api.main:app --reload
