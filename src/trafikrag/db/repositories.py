@@ -1,6 +1,7 @@
 """PostgreSQL CRUD ve upsert işlemleri için repository katmanı."""
 from dataclasses import asdict
 from datetime import date
+from decimal import Decimal
 import uuid
 
 from sqlalchemy import func, select
@@ -19,12 +20,16 @@ from trafikrag.domain.facts import ExtractedFacts
 
 
 def _json_safe(obj):
-    """Dataclass sözlüklerindeki date vb. nesneleri JSON uyumlu hale getirir."""
+    """Dataclass sözlüklerindeki date, Decimal, tuple vb. nesneleri JSON uyumlu hale getirir."""
     if isinstance(obj, date):
         return obj.isoformat()
+    if isinstance(obj, Decimal):
+        return str(obj)
+    if isinstance(obj, uuid.UUID):
+        return str(obj)
     if isinstance(obj, dict):
         return {k: _json_safe(v) for k, v in obj.items()}
-    if isinstance(obj, list):
+    if isinstance(obj, (list, tuple)):
         return [_json_safe(v) for v in obj]
     return obj
 
@@ -166,6 +171,7 @@ class FactsRepository:
             for key in payload
             if key != "decision_id"
         }
+        update_cols["updated_at"] = func.now()
         stmt = stmt.on_conflict_do_update(
             index_elements=[ExtractedFactsRecord.decision_id],
             set_=update_cols,

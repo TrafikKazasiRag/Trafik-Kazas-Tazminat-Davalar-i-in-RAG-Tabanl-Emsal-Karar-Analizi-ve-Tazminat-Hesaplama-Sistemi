@@ -99,3 +99,58 @@ def test_alembic_initial_migration_generates_valid_offline_sql(capsys):
     down_sql = capsys.readouterr().out
     for table_name in ("reports", "users", "extracted_facts", "chunks", "decisions"):
         assert f"DROP TABLE IF EXISTS {table_name}" in down_sql
+
+
+def test_json_safe_converts_decimal_tuple_and_date():
+    from datetime import date
+    from decimal import Decimal
+    import json
+
+    from trafikrag.db.repositories import _json_safe
+
+    payload = {
+        "accident_date": date(2025, 4, 1),
+        "total": Decimal("123456.78"),
+        "wilson_95_ci": (Decimal("0.42"), Decimal("0.88")),
+        "nested": [{"amount": Decimal("500.00"), "pair": (1, 2)}],
+    }
+    converted = _json_safe(payload)
+    assert converted == {
+        "accident_date": "2025-04-01",
+        "total": "123456.78",
+        "wilson_95_ci": ["0.42", "0.88"],
+        "nested": [{"amount": "500.00", "pair": [1, 2]}],
+    }
+    # Gerçek JSON serileştirmesinden hatasız geçmeli
+    assert json.dumps(converted)
+
+
+def test_get_db_reuses_cached_default_session_factory(monkeypatch):
+    from trafikrag.db import session as db_session_mod
+
+    db_session_mod.get_default_session_factory.cache_clear()
+    calls = 0
+
+    class _DummySession:
+        def __init__(self):
+            self.closed = False
+
+        def close(self):
+            self.closed = True
+
+    def _fake_create_session_factory():
+        nonlocal calls
+        calls += 1
+        return _DummySession
+
+    monkeypatch.setattr(db_session_mod, "create_session_factory", _fake_create_session_factory)
+    try:
+        for _ in range(3):
+            gen = db_session_mod.get_db()
+            sess = next(gen)
+            with pytest.raises(StopIteration):
+                next(gen)
+            assert sess.closed is True
+        assert calls == 1
+    finally:
+        db_session_mod.get_default_session_factory.cache_clear()

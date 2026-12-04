@@ -3,6 +3,7 @@
 Her test bir transaction içinde çalışır ve sonunda rollback yapar; veritabanı temiz kalır.
 """
 from datetime import date
+from decimal import Decimal
 import os
 
 import pytest
@@ -162,9 +163,9 @@ def test_user_and_report_repositories(db_session):
     result = AnalysisResult(
         summary="Emsal karar özeti",
         citations=[Citation(decision_id="d1", chunk_id="d1_0", quote="kusursuz")],
-        compensation={"total": 320000.0},
-        costs={"harc": 5000.0},
-        risk={"kabul_orani": 0.8},
+        compensation={"total": Decimal("320000.50")},
+        costs={"harc": Decimal("5000.25")},
+        risk={"proportion": Decimal("0.80"), "wilson_95_ci": (Decimal("0.62"), Decimal("0.91"))},
         warnings=["Gelir bilinmiyor: asgari ücret kullanılacak"],
     )
     report = reports.create(
@@ -174,7 +175,9 @@ def test_user_and_report_repositories(db_session):
         title="Örnek Trafik Kazası Analizi",
     )
     assert report.case_input["accident_date"] == "2025-03-10"
-    assert report.compensation["total"] == 320000.0
+    assert report.compensation["total"] == "320000.50"
+    assert report.costs["harc"] == "5000.25"
+    assert report.risk["wilson_95_ci"] == ["0.62", "0.91"]
 
     user_reports = reports.list_by_user(user.id)
     assert [r.id for r in user_reports] == [report.id]

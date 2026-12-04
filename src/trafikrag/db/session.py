@@ -1,5 +1,6 @@
 """Veritabanı bağlantı (DSN), SQLAlchemy engine ve oturum yönetimi."""
 from collections.abc import Generator
+from functools import lru_cache
 import os
 
 from sqlalchemy import Engine, create_engine
@@ -48,11 +49,17 @@ def create_session_factory(engine: Engine | None = None) -> sessionmaker[Session
     return sessionmaker(bind=bind, autoflush=False, autocommit=False, expire_on_commit=False)
 
 
+@lru_cache(maxsize=1)
+def get_default_session_factory() -> sessionmaker[Session]:
+    """Varsayılan DB oturum fabrikasını tekil (cached) olarak döner."""
+    return create_session_factory()
+
+
 def get_db(
     session_factory: sessionmaker[Session] | None = None,
 ) -> Generator[Session, None, None]:
     """FastAPI Depends veya with-benzeri kullanım için DB oturumu üretir."""
-    factory = session_factory or create_session_factory()
+    factory = session_factory or get_default_session_factory()
     session = factory()
     try:
         yield session
