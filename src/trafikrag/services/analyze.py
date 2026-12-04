@@ -1,1 +1,159 @@
-"""Tüm akışı birleştiren tek giriş noktası."""
+"""Tüm akışı birleştiren tek giriş noktası (issue #36).
+
+validate_case -> hesaplama -> konu filtreli (gerekirse gevşetilen) retrieval -> emsal bilgileri ve
+sonuç dağılımı -> LLM özeti (check_statements + topic_guard) -> AnalysisResult
+
+İlkeler:
+- Tutarlar yalnızca hesap motorundan gelir; emsal ve LLM hesaba dokunmaz, hesap emsal olmadan da çalışır.
+- Kazanma olasılığı, beklenen değer veya dava açma tavsiyesi üretilmez. Sonuç dağılımı yalnızca ilk derece
+  emsallerinden, "tahmin değildir" uyarısıyla verilir; az emsal varsa hiç verilmez ve başka konu kümesinden
+  doldurulmaz.
+- Ölümlü kazalar bu sürümde kapsam dışıdır: hesap, arama ve LLM çağrılmaz.
+
+Taslak: Ahmet Talha Akyol'un 97b5452 commit'indeki akış; güncel Retriever/RelaxingRetriever ve
+düzeye ayrılmış outcome_stats ile yeniden kuruldu.
+"""
+from __future__ import annotations
+
+from dataclasses import asdict
+from typing import Any
+
+from trafikrag.calculation.engine import CalculationEngine, deduplicate_warnings
+from trafikrag.domain.analysis import AnalysisResult, CaseInput, validate_case
+from trafikrag.domain.decision import ScoredChunk
+from trafikrag.domain.facts import ExtractedFacts
+from trafikrag.generation.summarizer import summarize
+from trafikrag.ports.llm import LLM
+from trafikrag.retrieval.relax import RelaxingRetriever, case_type_levels
+from trafikrag.risk.outcome_stats import DEFAULT_MIN_SAMPLES, compute_outcome_stats
+
+DEFAULT_CASE_TYPE = "yaralanma"
+DEFAULT_MIN_DECISIONS = 5
+KAPSAM_DISI_UYARI = "Ölümlü kazalar (destekten yoksun kalma) bu sürümde kapsam dışıdır"
+GEVSETME_UYARI = "Seçilen dava türünde yeterli emsal bulunamadı; konu filtresi kaldırılarak arandı"
+EMSAL_ALANLARI = ("plaintiff_fault", "defendant_fault", "disability_rate", "injury_type", "awarded_items", "outcome")
+
+
+def build_query_text(case: CaseInput) -> str:
+    """Arama ve özetleme sorgusu: anlatım varsa o, yoksa formdaki alanlardan kısa bir metin."""
+    if case.narrative and case.narrative.strip():
+        return case.narrative.strip()
+    parts = ["trafik kazası", case.case_type or DEFAULT_CASE_TYPE]
+    if case.accident_type:
+        parts.append(case.accident_type.replace("_", " "))
+    if case.injury_type:
+        parts.append(case.injury_type)
+    if case.disability_rate is not None:
+        parts.append("sürekli iş göremezlik maluliyet")
+    return " ".join(parts)
+
+
+def _decision_ids(results: list[ScoredChunk]) -> list[str]:
+    return list(dict.fromkeys(r.chunk.decision_id for r in results))
+
+
+def precedent_facts(decision_ids: list[str], facts: dict[str, ExtractedFacts]) -> list[dict[str, Any]]:
+    """Bulunan emsallerin çıkarılmış bilgileri (dolu alanlar ve karar metninden dayanakları), sıralı."""
+    rows = []
+    for decision_id in decision_ids:
+        found = facts.get(decision_id)
+        if found is None:
+            continue
+        data = asdict(found)
+        values = {k: data[k] for k in EMSAL_ALANLARI if data.get(k) not in (None, {}, "")}
+        rows.append({"decision_id": decision_id, **values, "evidence": data.get("evidence") or {}})
+    return rows
+
+
+def analyze(
+    case: CaseInput,
+    *,
+    retriever: Any | None = None,
+    llm: LLM | None = None,
+    facts: dict[str, ExtractedFacts] | None = None,
+    court_levels: dict[str, str] | None = None,
+    engine: CalculationEngine | None = None,
+    min_decisions: int = DEFAULT_MIN_DECISIONS,
+    min_samples: int = DEFAULT_MIN_SAMPLES,
+) -> AnalysisResult:
+    """Formdan sonuca tek giriş noktası.
+
+    retriever: `retrieve(query, filters, case_type=...)` imzalı nesne (retrieval.Retriever). Verilmezse
+        yalnızca hesap yapılır.
+    facts: karar kimliği -> ExtractedFacts (extract_batch çıktısı). Emsal bilgileri ve sonuç dağılımı için.
+    court_levels: karar kimliği -> "ilk_derece" | "istinaf". Sonuç dağılımı yalnızca ilk derece kararlarından.
+    """
+    errors, validation_warnings = validate_case(case)
+    if errors:
+        return AnalysisResult(
+            summary="Girdi doğrulama hatası nedeniyle analiz yapılamadı.",
+            compensation={"label": "tahmini hesap", "errors": errors},
+            warnings=list(validation_warnings),
+        )
+
+    if case.case_type == "olum":
+        return AnalysisResult(
+            summary="Ölümlü trafik kazaları (destekten yoksun kalma tazminatı) bu sürümde kapsam dışıdır.",
+            compensation={"status": "kapsam_disi"},
+            risk={"status": "kapsam_disi"},
+            warnings=deduplicate_warnings([KAPSAM_DISI_UYARI, *validation_warnings]),
+        )
+
+    # 1. Hesap: emsalden bağımsız, tüm tutarlar Decimal
+    calc = (engine or CalculationEngine()).calculate(case)
+    warnings: list[str] = list(calc.warnings)
+
+    if retriever is None:
+        return AnalysisResult(
+            summary=calc.summary,
+            compensation=calc.compensation,
+            costs=calc.costs,
+            risk={"status": "emsal_aranmadi"},
+            warnings=deduplicate_warnings(warnings),
+        )
+
+    # 2. Konu filtreli retrieval; dar kümede yeterli karar yoksa yalnız konu filtresi gevşetilir
+    case_type = case.case_type or DEFAULT_CASE_TYPE
+    query = build_query_text(case)
+    relaxed = RelaxingRetriever(retriever, min_decisions=min_decisions).retrieve(
+        query, case_type_levels(case_type), case_type=case_type
+    )
+    if relaxed.relaxed:
+        warnings.append(GEVSETME_UYARI)
+    decision_ids = _decision_ids(relaxed.results)
+
+    # 3. Emsal bilgileri ve ilk derece sonuç dağılımı (yetersizse gösterilmez, başka kümeden doldurulmaz)
+    facts = facts or {}
+    matched = [facts[d] for d in decision_ids if d in facts]
+    distribution = compute_outcome_stats(
+        matched, min_samples=min_samples, level="ilk_derece", court_levels=court_levels
+    )
+    warnings.extend(distribution["warnings"])
+    risk = {
+        "status": distribution["status"],
+        "retrieval": {
+            "decisions": relaxed.decisions,
+            "relaxed": relaxed.relaxed,
+            "filters": relaxed.filters,
+        },
+        "outcome_distribution": distribution,
+        "precedent_facts": precedent_facts(decision_ids, facts),
+    }
+
+    # 4. LLM özeti: yalnızca karar metninden doğrulanan ifadeler kalır
+    citations = []
+    summary = calc.summary
+    if llm is not None and relaxed.results:
+        text, citations, gen_warnings = summarize(query, relaxed.results, llm, case_type=case_type)
+        warnings.extend(gen_warnings)
+        if text:
+            summary = f"{calc.summary}\n\n{text}"
+
+    return AnalysisResult(
+        summary=summary,
+        citations=citations,
+        compensation=calc.compensation,
+        costs=calc.costs,
+        risk=risk,
+        warnings=deduplicate_warnings(warnings),
+    )
