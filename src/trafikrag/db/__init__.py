@@ -1,4 +1,4 @@
-"""Veritabanı modelleri ve oturum yardımcıları."""
+"""Veritabanı modelleri, oturum yardımcıları ve repository sınıfları."""
 from trafikrag.db.models import (
     EMBEDDING_DIM,
     Base,
@@ -7,6 +7,12 @@ from trafikrag.db.models import (
     ExtractedFactsRecord,
     ReportRecord,
     UserRecord,
+)
+from trafikrag.db.repositories import (
+    DecisionRepository,
+    FactsRepository,
+    ReportRepository,
+    UserRepository,
 )
 from trafikrag.db.session import (
     create_db_engine,
@@ -22,9 +28,13 @@ __all__ = [
     "Base",
     "ChunkRecord",
     "DecisionRecord",
+    "DecisionRepository",
     "ExtractedFactsRecord",
+    "FactsRepository",
     "ReportRecord",
+    "ReportRepository",
     "UserRecord",
+    "UserRepository",
     "create_db_engine",
     "create_session_factory",
     "get_database_url",
