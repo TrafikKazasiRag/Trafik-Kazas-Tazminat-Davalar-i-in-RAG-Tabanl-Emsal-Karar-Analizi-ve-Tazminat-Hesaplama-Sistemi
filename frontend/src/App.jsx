@@ -892,8 +892,8 @@ export default function App() {
               <div className="space-y-2.5 print-block">
                 <h3 className="font-serif-heading text-base text-[#1B2430]">
                   {warnings.length > 0
-                    ? '5. Emsal Yargıtay Kararları'
-                    : '4. Emsal Yargıtay Kararları'}
+                    ? '5. Emsal Kararlar'
+                    : '4. Emsal Kararlar'}
                 </h3>
                 {result?.precedent_citations && result.precedent_citations.length > 0 ? (
                   <div className="space-y-3">
