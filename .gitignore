@@ -12,3 +12,7 @@ data/raw/*
 data/interim/*
 !data/raw/.gitkeep
 !data/interim/.gitkeep
+
+# Karar metninden türetilen değerlendirme soruları Git'e girmez
+data/eval/*
+!data/eval/.gitkeep
