@@ -179,3 +179,87 @@ def test_index_chunks_writes_to_both_stores_in_batches():
     with pytest.raises(ValueError):
         index_chunks(chunks, FakeEmbedder(4), store, batch_size=0)
 
+
+
+def test_header_strip_and_drop():
+    from trafikrag.ingestion.steps.index import drop_header_chunks, strip_header
+
+    header = "T.C.\nİSTANBUL\nESAS NO: 2018/1\nKARAR NO: 2020/2\nDAVA: Tazminat\nKARAR TARİHİ: 01/01/2020\n"
+    body = "Davacı vekili dava dilekçesinde kazada yaralandığını belirterek tazminat talep etmiştir. " * 4
+    assert strip_header(header + body) == body.strip()
+    assert strip_header(body) == body  # künye yoksa dokunulmaz
+    only_header = Chunk("d:olay:0", "d", "olay", header, {"part": 0})
+    with_body = Chunk("e:olay:0", "e", "olay", header + body, {"part": 0})
+    other = Chunk("e:gerekce:0", "e", "gerekce", "ESAS NO: 1\nKARAR NO: 2\n" + body, {"part": 0})
+    kept, trimmed, dropped = drop_header_chunks([only_header, with_body, other])
+    assert [c.id for c in kept] == ["e:olay:0", "e:gerekce:0"]
+    assert kept[0].text == body.strip() and kept[1] is other
+    assert (trimmed, dropped) == (1, 1)
+
+
+def test_strip_header_keeps_narrative_lines_starting_with_dava():
+    from trafikrag.ingestion.steps.index import strip_header
+
+    text = (
+        "ESAS NO: 2018/1\nKARAR NO: 2020/2\n"
+        "Dava konusu kaza nedeniyle maddi ve manevi tazminat talebine ilişkindir.\n"
+        "Davacı vekili dava dilekçesinde kazada yaralandığını belirtmiştir.\n"
+        "DAVA konusu olayda kusur oranı tartışmalıdır.\n"
+    )
+    result = strip_header(text)
+    assert result.startswith("Dava konusu kaza nedeniyle")
+    assert "Davacı vekili" in result and "DAVA konusu olayda" in result
+    # künye bloğundan sonra uzun anlatım satırı gelince tarama durur, sonraki "DAVA:" satırı silinmez
+    long_line = "Davacı vekili " + "kazada yaralandığını belirtmiştir " * 6
+    text2 = f"KARAR NO: 1/2\n{long_line}\nDAVA: sonradan geçen satır\nson"
+    assert strip_header(text2) == f"{long_line}\nDAVA: sonradan geçen satır\nson"
+
+
+def test_strip_header_mixed_case_turkish():
+    from trafikrag.ingestion.steps.index import strip_header
+
+    assert strip_header("Dava Tarihi: 01/01/2020\nMahkemesi: Ankara\nGerçek metin") == "Gerçek metin"
+
+
+def test_boost_negative_scores_still_rise():
+    from trafikrag.retrieval.boost import apply_boost
+
+    a = ScoredChunk(Chunk("a", "d1", "hukum", "t", {}), -1.0)
+    b = ScoredChunk(Chunk("b", "d2", "hukum", "t", {"topics": ["olum"]}), -1.1)
+    assert [r.chunk.id for r in apply_boost([a, b], "olum", {"topic": 0.2})] == ["b", "a"]
+
+
+def test_read_decisions_jsonl_roundtrip(tmp_path):
+    from trafikrag.domain.decision import Decision, Section
+    from trafikrag.ingestion.steps.index import read_decisions_jsonl, write_decisions_jsonl
+
+    decision = Decision("k1", "9. HD", "2018/1", "2020/2", "2020-01-01", "u", [Section("hukum", "destekten yoksun kalma")])
+    path = write_decisions_jsonl([decision], tmp_path / "d.jsonl")
+    assert read_decisions_jsonl(path) == [decision]
+
+
+def test_boost_reorders_without_filtering():
+    from trafikrag.retrieval.boost import apply_boost
+
+    a = ScoredChunk(Chunk("a", "d1", "hukum", "t", {"topics": ["hasar"], "court": "İstanbul BAM"}), 1.0)
+    b = ScoredChunk(Chunk("b", "d2", "hukum", "t", {"topics": ["yaralanma"], "court": "Yargıtay 17. Hukuk Dairesi"}), 0.9)
+    weights = {"topic": 0.2, "court_level": {"yargıtay": 0.1}}
+    assert [r.chunk.id for r in apply_boost([a, b], "yaralanma", weights)] == ["b", "a"]
+    assert apply_boost([a, b], None, {"topic": 0.2}) == [a, b]
+    assert apply_boost([a, b], "yaralanma", None) == [a, b]
+    assert len(apply_boost([a, b], "olum", weights)) == 2
+
+
+def test_retriever_boost_uses_case_type():
+    chunks = [
+        Chunk("c1", "d1", "hukum", "araç kusur", {"topics": ["hasar"]}),
+        Chunk("c2", "d2", "hukum", "araç kusur oranı", {"topics": ["olum"]}),
+        Chunk("c3", "d3", "hukum", "tedavi", {}),
+        Chunk("c4", "d4", "hukum", "bakıcı", {}),
+    ]
+    embedder = _KeywordEmbedder()
+    store = memory.build({})
+    store.add(chunks, embedder.embed([c.text for c in chunks]))
+    retriever = Retriever(embedder, store, mode="vector", top_k=4, boost_weights={"topic": 5.0})
+    assert retriever.retrieve("araç")[0].chunk.id == "c1"
+    assert retriever.retrieve("araç", case_type="olum")[0].chunk.id == "c2"

@@ -1,0 +1,13 @@
+chunker:      {type: by_section, max_tokens: 400}
+embedder:     {type: bge_m3}
+vector_store: {type: pgvector}
+lexical:      {type: pg_fts}
+retrieval:
+  mode: hybrid
+  fusion: rrf
+  top_k: 30
+  boost:               # case_type verilince skor * (1 + ağırlık); d_rerank ile aynı, tek fark boost
+    topic: 0.2
+    court_level: {yargıtay: 0.1, bölge adliye: 0.05}
+reranker:     {type: bge_reranker, top_n: 8}
+llm:          {type: claude, prompt: summarize_with_citations.v1}
