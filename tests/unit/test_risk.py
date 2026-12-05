@@ -60,6 +60,8 @@ def test_court_levels_filter_by_decision_level():
     levels = {f.decision_id: ("istinaf" if i < 4 else "ilk_derece") for i, f in enumerate(facts)}
     stats = compute_outcome_stats(facts, min_samples=5, court_levels=levels)
     assert stats["sample_size"] == 8
+    assert stats["excluded"] == 4  # başka düzeydeki kararlar da sayılır
+    assert any("4 karar sayılmadı" in w for w in stats["warnings"])
 
 
 def test_unknown_level_is_rejected():

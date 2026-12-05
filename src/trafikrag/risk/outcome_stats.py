@@ -74,7 +74,7 @@ def compute_outcome_stats(
         if court_levels is None or court_levels.get(f.decision_id) == level
     ]
     valid_outcomes = [f.outcome for f in pool if f.outcome in categories]
-    excluded = len(pool) - len(valid_outcomes)
+    excluded = len(facts_list) - len(valid_outcomes)  # başka düzey, belirsiz ve diğer etiketler
     n = len(valid_outcomes)
     warnings = [NOT_A_PREDICTION_WARNING, SELECTION_BIAS_WARNING]
     if excluded:
