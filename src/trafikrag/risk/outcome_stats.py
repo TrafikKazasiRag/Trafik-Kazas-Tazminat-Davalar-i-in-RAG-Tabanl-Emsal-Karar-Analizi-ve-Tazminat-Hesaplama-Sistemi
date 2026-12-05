@@ -10,8 +10,26 @@ from trafikrag.domain.facts import ExtractedFacts
 from trafikrag.extraction.validators import ALLOWED_OUTCOMES
 
 OUTCOME_CATEGORIES = tuple(sorted(ALLOWED_OUTCOMES))
+# Sonuç etiketleri mahkeme düzeyine göre farklı şeyleri ölçer: ilk derecede davanın esası
+# (kabul / kısmen kabul / ret), istinafta ilk derece kararına yapılan başvurunun akıbeti
+# (istinaf reddi / kaldırma). İkisi aynı dağılımda sayılırsa oranlar anlamsızlaşır.
+LEVEL_CATEGORIES: dict[str, tuple[str, ...]] = {
+    "ilk_derece": ("kabul", "kismen_kabul", "ret"),
+    "istinaf": ("istinaf_reddi", "kaldirma"),
+}
+DEFAULT_LEVEL = "ilk_derece"
 DEFAULT_MIN_SAMPLES = 10
 Z_95 = 1.959963984540054
+
+NOT_A_PREDICTION_WARNING = (
+    "Bu oranlar benzer emsal kararlardaki sonuçların dağılımıdır; davanızın sonucu için tahmin veya "
+    "kazanma olasılığı değildir. Değerlendirmede (leave-one-out) emsal sonuçları, her zaman en sık "
+    "sonucu söyleyen basit kuraldan anlamlı ölçüde daha iyi bir tahmin vermedi."
+)
+SELECTION_BIAS_WARNING = (
+    "Veri seti UYAP Emsal'de yayımlanmış kararlardan oluşur; yayımlanan kararlar tüm davaları temsil "
+    "etmez ve sulh veya feragatle biten davalar hiç yer almaz."
+)
 
 
 def wilson_confidence_interval(
@@ -38,53 +56,67 @@ def wilson_confidence_interval(
 def compute_outcome_stats(
     facts_list: list[ExtractedFacts],
     min_samples: int = DEFAULT_MIN_SAMPLES,
+    *,
+    level: str = DEFAULT_LEVEL,
+    court_levels: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    """Emsal kararlardan çıkarılan sonuçların dağılımını ve Wilson güven aralıklarını hesaplar."""
-    valid_outcomes = [
-        f.outcome for f in facts_list if f.outcome in ALLOWED_OUTCOMES
+    """Emsal kararlardaki sonuçların dağılımını ve Wilson güven aralıklarını hesaplar.
+
+    Yalnızca `level` düzeyinin sonuç kategorileri sayılır; sonucu belirsiz (None) kararlar ve başka
+    düzeyin etiketleri dışarıda kalır. `court_levels` (karar kimliği -> "ilk_derece" | "istinaf")
+    verilirse, düzeyi farklı kararlar etiketlerinden bağımsız olarak çıkarılır.
+    """
+    if level not in LEVEL_CATEGORIES:
+        raise ValueError(f"level {tuple(LEVEL_CATEGORIES)} değerlerinden biri olmalı: {level!r}")
+    categories = LEVEL_CATEGORIES[level]
+    pool = [
+        f for f in facts_list
+        if court_levels is None or court_levels.get(f.decision_id) == level
     ]
+    valid_outcomes = [f.outcome for f in pool if f.outcome in categories]
+    excluded = len(facts_list) - len(valid_outcomes)  # başka düzey, belirsiz ve diğer etiketler
     n = len(valid_outcomes)
-    selection_bias_warning = (
-        "Veri setindeki kararlar çoğunlukla istinaf (BAM) ve üst derece incelemesine taşınmış "
-        "uyuşmazlıkları içerdiğinden seçim yanılımı (istinaf reddi, kaldırma ve bozma kararlarının "
-        "aşırı temsili) üretir; tüm ilk derece davalarının genel dağılımını temsil etmez."
-    )
+    warnings = [NOT_A_PREDICTION_WARNING, SELECTION_BIAS_WARNING]
+    if excluded:
+        warnings.append(f"Sonucu belirsiz veya bu düzeye ait olmayan {excluded} karar sayılmadı.")
 
     if n < min_samples:
         return {
             "status": "yetersiz_emsal",
+            "level": level,
             "sample_size": n,
+            "excluded": excluded,
             "min_samples_required": min_samples,
-            "message": f"Yetersiz emsal ({n} < {min_samples}); istatistiksel olasılık gösterilmez.",
+            "message": f"Yetersiz emsal ({n} < {min_samples}); sonuç dağılımı gösterilmez.",
             "probabilities": None,
             "warnings": [
-                f"Emsal sayısı eşik değerin ({min_samples}) altında olduğundan olasılık dağılımı hesaplanmadı",
-                selection_bias_warning,
+                f"Emsal sayısı eşik değerin ({min_samples}) altında olduğundan dağılım hesaplanmadı",
+                *warnings,
             ],
         }
 
-    counts = {cat: 0 for cat in OUTCOME_CATEGORIES}
+    counts = {cat: 0 for cat in categories}
     for outcome in valid_outcomes:
-        if outcome is not None:
-            counts[outcome] += 1
+        counts[outcome] += 1
 
     probabilities: dict[str, dict[str, Any]] = {}
-    for cat in OUTCOME_CATEGORIES:
+    for cat in categories:
         k = counts[cat]
-        p_hat = to_decimal(f"{k / n:.4f}")
         ci_low, ci_high = wilson_confidence_interval(k, n)
         probabilities[cat] = {
             "count": k,
-            "proportion": p_hat,
+            "proportion": to_decimal(f"{k / n:.4f}"),
             "wilson_95_ci": (ci_low, ci_high),
         }
 
     return {
         "status": "ok",
+        "level": level,
         "sample_size": n,
+        "excluded": excluded,
         "min_samples_required": min_samples,
         "probabilities": probabilities,
-        "warnings": [selection_bias_warning],
+        "warnings": warnings,
     }
 
 
