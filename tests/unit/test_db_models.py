@@ -94,11 +94,23 @@ def test_alembic_initial_migration_generates_valid_offline_sql(capsys):
         assert f"CREATE TABLE IF NOT EXISTS {table_name}" in sql
     assert "ix_chunks_embedding_hnsw" in sql
     assert "ix_chunks_tsv" in sql
+    assert "court_level" in sql
+    assert "expires_at" in sql
 
-    command.downgrade(cfg, "001_initial_schema:base", sql=True)
+    command.downgrade(cfg, "002_court_level_and_report_ttl:base", sql=True)
     down_sql = capsys.readouterr().out
     for table_name in ("reports", "users", "extracted_facts", "chunks", "decisions"):
         assert f"DROP TABLE IF EXISTS {table_name}" in down_sql
+
+
+def test_detect_court_level():
+    from trafikrag.db import detect_court_level
+
+    assert detect_court_level("Yargıtay 4. Hukuk Dairesi") == "yargitay"
+    assert detect_court_level("Hukuk Genel Kurulu") == "yargitay"
+    assert detect_court_level("İstanbul Bölge Adliye Mahkemesi 9. Hukuk Dairesi") == "bam"
+    assert detect_court_level("Antalya 4. Asliye Ticaret Mahkemesi") == "ilk_derece"
+    assert detect_court_level("Bilinmeyen Merci") == "diger"
 
 
 def test_json_safe_converts_decimal_tuple_and_date():

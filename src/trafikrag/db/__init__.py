@@ -13,6 +13,7 @@ from trafikrag.db.repositories import (
     FactsRepository,
     ReportRepository,
     UserRepository,
+    detect_court_level,
 )
 from trafikrag.db.session import (
     create_db_engine,
@@ -37,6 +38,7 @@ __all__ = [
     "UserRepository",
     "create_db_engine",
     "create_session_factory",
+    "detect_court_level",
     "get_database_url",
     "get_db",
     "to_psycopg_dsn",

@@ -34,6 +34,13 @@ class DecisionRecord(Base):
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     court: Mapped[str] = mapped_column(Text, nullable=False, index=True)
+    court_level: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="diger",
+        server_default=sa_text("'diger'"),
+        index=True,
+    )
     esas_no: Mapped[str] = mapped_column(Text, nullable=False, default="", index=True)
     karar_no: Mapped[str] = mapped_column(Text, nullable=False, default="", index=True)
     date: Mapped[str] = mapped_column(Text, nullable=False, default="", index=True)
@@ -247,6 +254,11 @@ class ReportRecord(Base):
         DateTime(timezone=True),
         nullable=False,
         server_default=func.now(),
+        index=True,
+    )
+    expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
         index=True,
     )
 

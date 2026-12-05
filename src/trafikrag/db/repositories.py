@@ -1,10 +1,11 @@
 """PostgreSQL CRUD ve upsert işlemleri için repository katmanı."""
+from collections.abc import Sequence
 from dataclasses import asdict
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import Decimal
 import uuid
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -17,6 +18,25 @@ from trafikrag.db.models import (
 from trafikrag.domain.analysis import AnalysisResult, CaseInput
 from trafikrag.domain.decision import Decision, Section
 from trafikrag.domain.facts import ExtractedFacts
+
+
+def _tr_lower(text: str) -> str:
+    return text.replace("İ", "i").replace("I", "ı").lower()
+
+
+def detect_court_level(court: str) -> str:
+    """Mahkeme adından yargı düzeyini çıkarır: yargitay | bam | ilk_derece | diger."""
+    lowered = _tr_lower(court or "")
+    if "yargıtay" in lowered or "yargitay" in lowered or "hukuk genel kurulu" in lowered:
+        return "yargitay"
+    if "bölge adliye" in lowered or "bolge adliye" in lowered or " bam" in lowered:
+        return "bam"
+    if any(
+        kw in lowered
+        for kw in ("asliye", "sulh", "ticaret mahkemesi", "tüketici", "iş mahkemesi")
+    ):
+        return "ilk_derece"
+    return "diger"
 
 
 def _json_safe(obj):
@@ -74,6 +94,7 @@ class DecisionRepository:
             {
                 "id": d.id,
                 "court": d.court,
+                "court_level": detect_court_level(d.court),
                 "esas_no": d.esas_no,
                 "karar_no": d.karar_no,
                 "date": d.date,
@@ -88,6 +109,7 @@ class DecisionRepository:
             index_elements=[DecisionRecord.id],
             set_={
                 "court": stmt.excluded.court,
+                "court_level": stmt.excluded.court_level,
                 "esas_no": stmt.excluded.esas_no,
                 "karar_no": stmt.excluded.karar_no,
                 "date": stmt.excluded.date,
@@ -107,6 +129,7 @@ class DecisionRepository:
         self,
         *,
         court: str | None = None,
+        court_level: str | None = None,
         topic: str | None = None,
         date_from: str | None = None,
         date_to: str | None = None,
@@ -116,6 +139,8 @@ class DecisionRepository:
         stmt = select(DecisionRecord)
         if court:
             stmt = stmt.where(DecisionRecord.court == court)
+        if court_level:
+            stmt = stmt.where(DecisionRecord.court_level == court_level)
         if topic:
             stmt = stmt.where(DecisionRecord.topics.contains([topic]))
         if date_from:
@@ -184,6 +209,13 @@ class FactsRepository:
 
     def get(self, decision_id: str) -> ExtractedFactsRecord | None:
         return self._session.get(ExtractedFactsRecord, decision_id)
+
+    def get_many(self, decision_ids: Sequence[str]) -> dict[str, ExtractedFactsRecord]:
+        ids = list(dict.fromkeys(decision_ids))
+        if not ids:
+            return {}
+        stmt = select(ExtractedFactsRecord).where(ExtractedFactsRecord.decision_id.in_(ids))
+        return {rec.decision_id: rec for rec in self._session.scalars(stmt)}
 
     def list_by_outcome(self, outcome: str, *, limit: int = 100) -> list[ExtractedFactsRecord]:
         stmt = (
@@ -255,6 +287,7 @@ class ReportRepository:
         result: AnalysisResult | dict,
         user_id: uuid.UUID | None = None,
         title: str | None = None,
+        expires_at: datetime | None = None,
     ) -> ReportRecord:
         input_dict = _json_safe(asdict(case_input) if isinstance(case_input, CaseInput) else case_input)
         result_dict = _json_safe(asdict(result) if isinstance(result, AnalysisResult) else result)
@@ -269,6 +302,7 @@ class ReportRepository:
             costs=result_dict.get("costs", {}),
             risk=result_dict.get("risk", {}),
             warnings=result_dict.get("warnings", []),
+            expires_at=expires_at,
         )
         self._session.add(report)
         self._session.flush()
@@ -309,3 +343,15 @@ class ReportRepository:
         self._session.delete(report)
         self._session.flush()
         return True
+
+    def delete_expired(self, now: datetime | None = None) -> int:
+        """Saklama süresi (`expires_at`) dolmuş raporları siler."""
+        cutoff = now or datetime.now(timezone.utc)
+        stmt = (
+            delete(ReportRecord)
+            .where(ReportRecord.expires_at.is_not(None))
+            .where(ReportRecord.expires_at <= cutoff)
+        )
+        res = self._session.execute(stmt)
+        self._session.flush()
+        return int(res.rowcount or 0)

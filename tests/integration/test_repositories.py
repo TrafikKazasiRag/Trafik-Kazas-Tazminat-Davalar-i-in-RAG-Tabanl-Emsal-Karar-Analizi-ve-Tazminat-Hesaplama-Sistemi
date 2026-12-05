@@ -2,7 +2,7 @@
 
 Her test bir transaction içinde çalışır ve sonunda rollback yapar; veritabanı temiz kalır.
 """
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 import os
 
@@ -48,7 +48,7 @@ def test_decision_repository_upsert_filter_and_domain_roundtrip(db_session):
     repo = DecisionRepository(db_session)
     d1 = Decision(
         id="it_repo_d1",
-        court="4. Hukuk Dairesi",
+        court="Yargıtay 4. Hukuk Dairesi",
         esas_no="2022/100",
         karar_no="2023/200",
         date="2023-05-10",
@@ -57,7 +57,7 @@ def test_decision_repository_upsert_filter_and_domain_roundtrip(db_session):
     )
     d2 = Decision(
         id="it_repo_d2",
-        court="17. Hukuk Dairesi",
+        court="İstanbul Bölge Adliye Mahkemesi 9. Hukuk Dairesi",
         esas_no="2021/50",
         karar_no="2021/90",
         date="2021-08-20",
@@ -74,7 +74,7 @@ def test_decision_repository_upsert_filter_and_domain_roundtrip(db_session):
     # Güncelleme (upsert) aynı id üzerinde yeni kayıt oluşturmamalı
     d1_updated = Decision(
         id="it_repo_d1",
-        court="4. Hukuk Dairesi",
+        court="Yargıtay 4. Hukuk Dairesi",
         esas_no="2022/100",
         karar_no="2023/200",
         date="2023-05-10",
@@ -83,6 +83,11 @@ def test_decision_repository_upsert_filter_and_domain_roundtrip(db_session):
     )
     rec = repo.upsert(d1_updated, topics=["maluliyet"])
     assert rec.source_url == "https://example.com/1-v2"
+    assert rec.court_level == "yargitay"
+
+    by_level = [r.id for r in repo.list(court_level="yargitay")]
+    assert "it_repo_d1" in by_level
+    assert "it_repo_d2" not in by_level
 
     domain = repo.to_domain(rec)
     assert domain.id == "it_repo_d1"
@@ -130,6 +135,11 @@ def test_facts_repository_upsert_and_cascade(db_session):
     )
     rec = facts_repo.upsert(facts)
     assert rec.outcome == "kismen_kabul"
+
+    batch = facts_repo.get_many(["it_repo_facts_d1", "nonexistent_id"])
+    assert set(batch.keys()) == {"it_repo_facts_d1"}
+    assert batch["it_repo_facts_d1"].outcome == "kismen_kabul"
+    assert facts_repo.get_many([]) == {}
 
     roundtrip = facts_repo.to_domain(rec)
     assert roundtrip == facts
@@ -181,6 +191,19 @@ def test_user_and_report_repositories(db_session):
 
     user_reports = reports.list_by_user(user.id)
     assert [r.id for r in user_reports] == [report.id]
+
+    now = datetime.now(timezone.utc)
+    expired = reports.create(
+        case_input=case,
+        result=result,
+        user_id=user.id,
+        title="Süresi Dolmuş Rapor",
+        expires_at=now - timedelta(minutes=1),
+    )
+    deleted = reports.delete_expired(now=now)
+    assert deleted >= 1
+    assert reports.get(expired.id) is None
+    assert reports.get(report.id) is not None
 
     assert reports.delete(report.id) is True
     assert reports.get(report.id) is None
