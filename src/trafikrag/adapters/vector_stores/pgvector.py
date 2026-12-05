@@ -9,6 +9,7 @@ import json
 import os
 import warnings
 
+from trafikrag.db.session import to_psycopg_dsn
 from trafikrag.domain.decision import Chunk, ScoredChunk
 
 EMBEDDING_DIM = 1024  # bge_m3 boyutu
@@ -80,7 +81,7 @@ class PgVectorStore:
     def __init__(self, dsn: str, iterative_scan: str = "relaxed_order") -> None:
         if iterative_scan not in _ITERATIVE_SCAN:
             raise ValueError(f"iterative_scan {_ITERATIVE_SCAN} değerlerinden biri olmalı")
-        self._dsn = dsn
+        self._dsn = to_psycopg_dsn(dsn)
         self._iterative_scan = iterative_scan
         self._conn = None
 
