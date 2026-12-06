@@ -207,3 +207,21 @@ def test_stream_retrieval_failure_reports_error_then_calculation(client):
     assert {"type": "stage", "key": "arama", "status": "error", "message": EMSAL_KAPALI_UYARI} in events
     assert events[-1]["data"]["precedent_analysis"] is None
     assert float(events[-1]["data"]["calculation_results"]["compensation"]["net_total"]) > 0
+
+
+def test_statements_carry_short_court_and_year(client):
+    _use(PrecedentBackend(retriever=FakeRetriever(), llm=FakeLLM()))
+    pa = client.post("/api/analyze", json=PAYLOAD).json()["precedent_analysis"]
+    assert pa["statements"] == [{
+        "number": 1, "text": "Benzer bir kararda davacının kusuru %10 kabul edilmiştir.",
+        "decision_id": "karar_0", "court_short": "Ankara 3. ATM", "year": "2021", "case_no": "E. 2020/0, K. 2021/0",
+    }]
+    assert pa["precedents"][0]["excerpt"] == {"section": "gerekce", "text": "Davacının kusuru %10 olarak belirlenmiştir."}
+
+
+def test_short_court_abbreviates_known_names():
+    from trafikrag.services.precedents import short_court
+
+    assert short_court("İstanbul Bölge Adliye Mahkemesi 9. Hukuk Dairesi") == "İstanbul BAM 9. HD"
+    assert short_court("Bakırköy 7. Asliye Ticaret Mahkemesi") == "Bakırköy 7. ATM"
+    assert short_court("Ankara 2. Sulh Hukuk Mahkemesi") == "Ankara 2. Sulh Hukuk Mahkemesi"

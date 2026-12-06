@@ -84,6 +84,10 @@ const AWARDED_ITEM_LABELS = {
 };
 
 const PRECEDENT_LIST_LIMIT = 10;
+const ISTINAF_LIST_LIMIT = 5;
+// Geliştirici seçenekleri (modelin düşünme metni) yalnızca adres ?dev=1 ile açılınca görünür
+const DEV_MODE = new URLSearchParams(window.location.search).get('dev') === '1';
+const SECTION_LABELS = { olay: 'Olay', gerekce: 'Gerekçe', hukum: 'Hüküm' };
 
 // Hukuki terimler için kısa açıklamalar (ipucu ve terimler kutusu)
 const TERMS = {
@@ -171,18 +175,30 @@ function PrecedentFacts({ item }) {
     ]);
   });
   return (
-    <ul className="space-y-1.5 text-xs text-[#1B2430]">
-      {rows.map(([label, value, quote], idx) => (
-        <li key={idx}>
-          <span className="text-[#566070]">{label}:</span> <span className="font-medium">{value}</span>
-          {quote && (
-            <blockquote className="mt-0.5 border-l-2 border-[#D9DEE5] pl-2 text-[#566070] italic">
-              “{quote}”
-            </blockquote>
-          )}
-        </li>
-      ))}
-    </ul>
+    <div className="space-y-2">
+      <ul className="space-y-1.5 text-xs text-[#1B2430]">
+        {rows.map(([label, value, quote], idx) => (
+          <li key={idx}>
+            <span className="text-[#566070]">{label}:</span> <span className="font-medium">{value}</span>
+            {quote && (
+              <blockquote className="mt-0.5 border-l-2 border-[#D9DEE5] pl-2 text-[#566070] italic">
+                “{quote}”
+              </blockquote>
+            )}
+          </li>
+        ))}
+      </ul>
+      {item.excerpt?.text && (
+        <div className="text-xs">
+          <div className="text-[#566070]">
+            Olayınıza en çok benzeyen bölüm ({SECTION_LABELS[item.excerpt.section] || item.excerpt.section}):
+          </div>
+          <blockquote className="mt-0.5 border-l-2 border-[#D9DEE5] pl-2 text-[#1B2430] leading-relaxed">
+            “{item.excerpt.text}”
+          </blockquote>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -219,7 +235,10 @@ function PrecedentSection({ analysis, notes, audit }) {
     );
   }
   const dist = analysis.outcome_distribution;
-  const precedents = analysis.precedents || [];
+  const all = analysis.precedents || [];
+  const isAppeal = (item) => (item.court_level || '').startsWith('İstinaf');
+  const precedents = all.filter((item) => !isAppeal(item));
+  const appeals = all.filter(isAppeal);
   return (
     <div className="space-y-4">
       <p className="text-xs text-[#566070] leading-relaxed">
@@ -235,7 +254,20 @@ function PrecedentSection({ analysis, notes, audit }) {
             Aşağıdaki cümleler sizin davanızla ilgili değil, benzer kararlarda mahkemenin tespit ettikleridir.
             Her cümlenin dayandığı karar ve kararın kendi metninden alıntı altında verilmiştir.
           </p>
-          <div className="text-xs text-[#1B2430] leading-relaxed whitespace-pre-line">{analysis.summary}</div>
+          {(analysis.statements || []).length > 0 ? (
+            <ul className="space-y-1.5 text-xs text-[#1B2430] leading-relaxed">
+              {analysis.statements.map((st) => (
+                <li key={st.number}>
+                  <span className="text-[#566070]">
+                    Bir kararda ({st.court_short}{st.year ? `, ${st.year}` : ''}):
+                  </span>{' '}
+                  {st.text} <span className="text-[#566070]">[{st.number}]</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="text-xs text-[#1B2430] leading-relaxed whitespace-pre-line">{analysis.summary}</div>
+          )}
           <ol className="space-y-1.5 text-xs text-[#566070]">
             {(analysis.citations || []).map((c) => (
               <li key={c.number}>
@@ -288,7 +320,8 @@ function PrecedentSection({ analysis, notes, audit }) {
       {precedents.length > 0 && (
         <div className="space-y-3">
           <h4 className="text-sm font-medium text-[#1B2430]">
-            En benzer kararlar ({Math.min(precedents.length, PRECEDENT_LIST_LIMIT)} / {precedents.length})
+            En benzer <Term tip={TERMS.ilk_derece}>ilk derece</Term> kararları (
+            {Math.min(precedents.length, PRECEDENT_LIST_LIMIT)} / {precedents.length})
           </h4>
           {precedents.slice(0, PRECEDENT_LIST_LIMIT).map((item) => (
             <div
@@ -307,6 +340,28 @@ function PrecedentSection({ analysis, notes, audit }) {
             </div>
           ))}
         </div>
+      )}
+
+      {appeals.length > 0 && (
+        <details className="border border-[#D9DEE5] rounded-[4px]">
+          <summary className="cursor-pointer px-4 py-2.5 text-sm font-medium text-[#1B2430]">
+            Benzer <Term tip={TERMS.istinaf}>istinaf</Term> kararları ({Math.min(appeals.length, ISTINAF_LIST_LIMIT)} /{' '}
+            {appeals.length})
+          </summary>
+          <div className="px-4 pb-4 space-y-3">
+            <p className="text-xs text-[#566070]">
+              Bu kararlar ilk derece kararına yapılan itirazın sonucunu gösterir; sonuç dağılımına katılmaz.
+            </p>
+            {appeals.slice(0, ISTINAF_LIST_LIMIT).map((item) => (
+              <div key={item.decision_id} className="bg-[#FFFFFF] border border-[#D9DEE5] rounded-[4px] p-4 space-y-2">
+                <div className="text-xs font-semibold text-[#1B2430]">
+                  {item.court} — {item.case_no} ({formatDateTR(item.date)})
+                </div>
+                <PrecedentFacts item={item} />
+              </div>
+            ))}
+          </div>
+        </details>
       )}
 
       <PrecedentNotes notes={notes} audit={audit} kept={(analysis.citations || []).length} />
@@ -380,7 +435,7 @@ export default function App() {
       case_type: formData.case_type || null,
       narrative: formData.narrative.trim() || null,
       include_summary: formData.include_summary,
-      show_thinking: formData.include_summary && formData.show_thinking,
+      show_thinking: DEV_MODE && formData.include_summary && formData.show_thinking,
       accident_type: formData.accident_type || null,
       victim_role: formData.victim_role || null,
       seatbelt_or_helmet: seatbeltVal,
@@ -681,7 +736,7 @@ export default function App() {
                     bundan etkilenmez).
                   </span>
                 </label>
-                {formData.include_summary && (
+                {DEV_MODE && formData.include_summary && (
                   <label className="flex items-start gap-2 text-xs text-[#566070] pl-5">
                     <input
                       type="checkbox"

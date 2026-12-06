@@ -58,8 +58,36 @@ def _decision_ids(results: list[ScoredChunk]) -> list[str]:
     return list(dict.fromkeys(r.chunk.decision_id for r in results))
 
 
-def precedent_facts(decision_ids: list[str], facts: dict[str, ExtractedFacts]) -> list[dict[str, Any]]:
-    """Bulunan emsallerin çıkarılmış bilgileri (dolu alanlar ve karar metninden dayanakları), sıralı."""
+EXCERPT_MAX_CHARS = 400
+
+
+def best_excerpts(results: list[ScoredChunk], max_chars: int = EXCERPT_MAX_CHARS) -> dict[str, dict[str, str]]:
+    """Her karar için aramada en üstte gelen parçadan kısa bir kesit: {"section", "text"}.
+
+    Metin kararın kendi parçasıdır; yalnızca uzunsa sözcük sınırında kısaltılır ("…" ile).
+    """
+    out: dict[str, dict[str, str]] = {}
+    for scored in results:
+        chunk = scored.chunk
+        if chunk.decision_id in out:
+            continue
+        text = " ".join(chunk.text.split())
+        if len(text) > max_chars:
+            cut = text[:max_chars].rsplit(" ", 1)[0]
+            text = cut.rstrip(",;:") + " …"
+        out[chunk.decision_id] = {"section": chunk.section_kind, "text": text}
+    return out
+
+
+def precedent_facts(
+    decision_ids: list[str],
+    facts: dict[str, ExtractedFacts],
+    excerpts: dict[str, dict[str, str]] | None = None,
+) -> list[dict[str, Any]]:
+    """Bulunan emsallerin çıkarılmış bilgileri (dolu alanlar ve karar metninden dayanakları), sıralı.
+
+    excerpts verilirse her satıra o karardan aramayla eşleşen en iyi parçanın kesiti eklenir.
+    """
     rows = []
     for decision_id in decision_ids:
         found = facts.get(decision_id)
@@ -67,7 +95,10 @@ def precedent_facts(decision_ids: list[str], facts: dict[str, ExtractedFacts]) -
             continue
         data = asdict(found)
         values = {k: data[k] for k in EMSAL_ALANLARI if data.get(k) not in (None, {}, "")}
-        rows.append({"decision_id": decision_id, **values, "evidence": data.get("evidence") or {}})
+        row = {"decision_id": decision_id, **values, "evidence": data.get("evidence") or {}}
+        if excerpts and decision_id in excerpts:
+            row["excerpt"] = excerpts[decision_id]
+        rows.append(row)
     return rows
 
 
@@ -188,7 +219,7 @@ def analyze(
             "filters": relaxed.filters,
         },
         "outcome_distribution": distribution,
-        "precedent_facts": precedent_facts(decision_ids, facts),
+        "precedent_facts": precedent_facts(decision_ids, facts, best_excerpts(relaxed.results)),
     }
     done("dagilim", distribution_status=distribution["status"], sample_size=distribution["sample_size"])
 

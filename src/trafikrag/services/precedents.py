@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -87,11 +88,30 @@ def case_no(header: dict) -> str:
     return ", ".join(parts)
 
 
+_COURT_ABBREVIATIONS = (
+    ("Asliye Ticaret Mahkemesi", "ATM"),
+    ("Asliye Hukuk Mahkemesi", "AHM"),
+    ("Bölge Adliye Mahkemesi", "BAM"),
+    ("Hukuk Dairesi", "HD"),
+)
+_STATEMENT = re.compile(r"^(?P<text>.*?)\s*\[(?P<number>\d+)\]$")
+
+
+def short_court(court: str) -> str:
+    """"İstanbul Anadolu 7. Asliye Ticaret Mahkemesi" -> "İstanbul Anadolu 7. ATM"."""
+    out = " ".join((court or "").split())
+    for long, short in _COURT_ABBREVIATIONS:
+        out = out.replace(long, short)
+    return out
+
+
 def _header_view(decision_id: str, headers: dict[str, dict]) -> dict:
     header = headers.get(decision_id, {})
     return {
         "decision_id": decision_id,
         "court": header.get("court", ""),
+        "court_short": short_court(header.get("court", "")),
+        "year": (header.get("date") or "")[:4],
         "court_level": COURT_LEVEL_LABELS.get(header.get("court_level", ""), "Diğer"),
         "case_no": case_no(header),
         "date": header.get("date", ""),
@@ -108,10 +128,21 @@ def present_precedents(risk: dict, citations: list[Citation], headers: dict[str,
         {**_header_view(row["decision_id"], headers), **{k: v for k, v in row.items() if k != "decision_id"}}
         for row in risk.get("precedent_facts", [])
     ]
+    by_number = {c["number"]: c for c in numbered}
+    statements = []
+    for line in (risk.get("summary") or "").splitlines():
+        match = _STATEMENT.match(line.strip())
+        if match and int(match["number"]) in by_number:
+            cited = by_number[int(match["number"])]
+            statements.append({
+                "number": cited["number"], "text": match["text"], "decision_id": cited["decision_id"],
+                "court_short": cited["court_short"], "year": cited["year"], "case_no": cited["case_no"],
+            })
     retrieval = risk.get("retrieval") or {}
     return {
         "status": risk.get("status"),
         "summary": risk.get("summary", ""),
+        "statements": statements,
         "citations": numbered,
         "precedents": precedents,
         "retrieved_decisions": retrieval.get("decisions", 0),
