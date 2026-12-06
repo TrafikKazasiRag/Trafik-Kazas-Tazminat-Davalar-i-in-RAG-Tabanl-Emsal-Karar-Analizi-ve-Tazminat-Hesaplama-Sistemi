@@ -1,6 +1,7 @@
 """Yalnızca verilen parçalara dayanan kaynaklı özet."""
 import json
 import re
+from typing import Callable
 from pathlib import Path
 
 from trafikrag.domain.analysis import Citation
@@ -46,18 +47,38 @@ def format_chunks(scored_chunks: list[ScoredChunk]) -> str:
     return "\n\n".join(blocks)
 
 
+# Türkçe karar metninde kelime başına ≈ 3,1 token (qwen3 ölçümü); ilerleme tahmini içindir
+TOKENS_PER_WORD = 3.1
+
+
+def estimate_tokens(*texts: str) -> int:
+    return int(sum(len(t.split()) for t in texts) * TOKENS_PER_WORD)
+
+
 def summarize(
     case_text: str,
     scored_chunks: list[ScoredChunk],
     llm: LLM,
     case_type: str | None = None,
+    *,
+    think: bool = False,
+    on_event: Callable[[dict], None] | None = None,
 ) -> tuple[str, list[Citation], list[str]]:
-    """(özet, atıflar, uyarılar) döner. Denetimden geçmeyen ifadeler özete girmez."""
+    """(özet, atıflar, uyarılar) döner. Denetimden geçmeyen ifadeler özete girmez.
+
+    on_event verilirse önce {"type": "prompt", "tokens_estimate": ...} bildirilir, sonra LLM'in akış
+    olayları aynen iletilir (yalnızca akışı destekleyen LLM'lerde; diğerlerinde tek çağrı yapılır).
+    """
     if not scored_chunks:
         return "", [], ["Benzer karar parçası bulunamadı"]
     system, user_template = load_prompt(PROMPT_PATH)
     prompt = user_template.replace("{chunks}", format_chunks(scored_chunks)).replace("{case_text}", case_text)
-    raw = llm.complete(prompt, system=system, json_schema=SUMMARY_SCHEMA)
+    if on_event is None and not think:
+        raw = llm.complete(prompt, system=system, json_schema=SUMMARY_SCHEMA)
+    else:
+        if on_event is not None:
+            on_event({"type": "prompt", "tokens_estimate": estimate_tokens(system, prompt)})
+        raw = llm.complete(prompt, system=system, json_schema=SUMMARY_SCHEMA, think=think, on_event=on_event)
     try:
         statements = json.loads(raw).get("statements") or []
     except (json.JSONDecodeError, AttributeError):

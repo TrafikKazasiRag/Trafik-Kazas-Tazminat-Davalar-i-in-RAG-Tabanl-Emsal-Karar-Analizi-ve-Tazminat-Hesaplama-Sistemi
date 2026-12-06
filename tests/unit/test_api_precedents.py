@@ -141,3 +141,69 @@ def test_death_case_is_out_of_scope_without_search(client):
     assert data["status"] == "kapsam_disi"
     assert data["precedent_analysis"] is None
     assert EMSAL_KAPALI_UYARI not in data["calculation_results"]["warnings"]
+
+
+class StreamingLLM(FakeLLM):
+    """on_event/think destekleyen sahte LLM: düşünme ve içerik parçalarını sırayla bildirir."""
+
+    def __init__(self):
+        super().__init__()
+        self.think = None
+
+    def complete(self, prompt, *, system=None, json_schema=None, think=False, on_event=None):
+        self.think = think
+        raw = super().complete(prompt, system=system, json_schema=json_schema)
+        if on_event:
+            if think:
+                on_event({"type": "thinking", "text": "Parçaları okuyorum."})
+            for i in range(0, len(raw), 40):
+                on_event({"type": "content", "text": raw[i:i + 40]})
+            on_event({"type": "done", "prompt_tokens": 100, "output_tokens": 20})
+        return raw
+
+
+def _events(client, payload):
+    with client.stream("POST", "/api/analyze/stream", json=payload) as response:
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("application/x-ndjson")
+        return [json.loads(line) for line in response.iter_lines() if line]
+
+
+def test_stream_reports_stages_llm_events_and_final_result(client):
+    llm = StreamingLLM()
+    _use(PrecedentBackend(retriever=FakeRetriever(), llm=llm))
+    events = _events(client, {**PAYLOAD, "show_thinking": True})
+    assert events[0] == {"type": "plan", "stages": [
+        {"key": "hesap", "label": "Tazminat hesabı"},
+        {"key": "arama", "label": "Benzer kararların aranması"},
+        {"key": "dagilim", "label": "Karar bilgileri ve sonuç dağılımı"},
+        {"key": "ozet", "label": "Kaynaklı özetin yazılması (dil modeli)"},
+    ]}
+    stages = [(e["key"], e["status"]) for e in events if e["type"] == "stage"]
+    assert stages == [("hesap", "start"), ("hesap", "done"), ("arama", "start"), ("arama", "done"),
+                      ("dagilim", "start"), ("dagilim", "done"), ("ozet", "start"), ("ozet", "done")]
+    types = [e["type"] for e in events]
+    assert types.index("prompt") < types.index("thinking") < types.index("content") < types.index("done")
+    assert llm.think is True
+    assert "".join(e["text"] for e in events if e["type"] == "content").startswith('{"statements"')
+    final = events[-1]
+    assert final["type"] == "result"
+    assert final["data"]["precedent_analysis"]["summary"].endswith("[1]")
+    assert final["data"] == client.post("/api/analyze", json={**PAYLOAD, "include_summary": True}).json()
+
+
+def test_stream_without_summary_has_no_llm_stage(client):
+    llm = StreamingLLM()
+    _use(PrecedentBackend(retriever=FakeRetriever(), llm=llm))
+    events = _events(client, {**PAYLOAD, "include_summary": False, "show_thinking": True})
+    assert [s["key"] for s in events[0]["stages"]] == ["hesap", "arama", "dagilim"]
+    assert llm.calls == 0
+    assert events[-1]["type"] == "result"
+
+
+def test_stream_retrieval_failure_reports_error_then_calculation(client):
+    _use(PrecedentBackend(retriever=FakeRetriever(fail=True)))
+    events = _events(client, PAYLOAD)
+    assert {"type": "stage", "key": "arama", "status": "error", "message": EMSAL_KAPALI_UYARI} in events
+    assert events[-1]["data"]["precedent_analysis"] is None
+    assert float(events[-1]["data"]["calculation_results"]["compensation"]["net_total"]) > 0

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import AnalysisProgress from './AnalysisProgress';
+import { applyEvent, initialProgress, streamAnalysis } from './progressModel';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000';
 
@@ -227,6 +228,7 @@ export default function App() {
     case_type: 'yaralanma',
     narrative: '',
     include_summary: true,
+    show_thinking: false,
     accident_type: '',
     victim_role: '',
     seatbelt_or_helmet: '',
@@ -244,6 +246,7 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
+  const [progress, setProgress] = useState(null);
 
   const handleChange = (e) => {
     const { name, type, checked } = e.target;
@@ -268,6 +271,8 @@ export default function App() {
     e.preventDefault();
     setLoading(true);
     setError(null);
+    setResult(null);
+    setProgress(initialProgress(Date.now()));
 
     let seatbeltVal = null;
     if (formData.victim_role !== 'yaya' && formData.seatbelt_or_helmet !== '') {
@@ -278,6 +283,7 @@ export default function App() {
       case_type: formData.case_type || null,
       narrative: formData.narrative.trim() || null,
       include_summary: formData.include_summary,
+      show_thinking: formData.include_summary && formData.show_thinking,
       accident_type: formData.accident_type || null,
       victim_role: formData.victim_role || null,
       seatbelt_or_helmet: seatbeltVal,
@@ -299,15 +305,14 @@ export default function App() {
     };
 
     try {
-      const response = await axios.post(`${API_BASE_URL}/api/analyze`, payload);
-      setResult(response.data);
+      await streamAnalysis(`${API_BASE_URL}/api/analyze/stream`, payload, (event) => {
+        setProgress((prev) => (prev ? applyEvent(prev, event, Date.now()) : prev));
+        if (event.type === 'result') setResult(event.data);
+        if (event.type === 'error') setError(event.message);
+      });
     } catch (err) {
-      const detail = err.response?.data?.detail;
-      setError(
-        Array.isArray(detail)
-          ? detail.map((d) => d.msg).join(', ')
-          : detail || 'Hesaplama servisine bağlanırken bir hata oluştu.'
-      );
+      setProgress(null);
+      setError(err.message || 'Hesaplama servisine bağlanırken bir hata oluştu.');
     } finally {
       setLoading(false);
     }
@@ -563,6 +568,20 @@ export default function App() {
                     bundan etkilenmez).
                   </span>
                 </label>
+                {formData.include_summary && (
+                  <label className="flex items-start gap-2 text-xs text-[#566070] pl-5">
+                    <input
+                      type="checkbox"
+                      name="show_thinking"
+                      checked={formData.show_thinking}
+                      onChange={handleChange}
+                      className="mt-0.5"
+                    />
+                    <span>
+                      Geliştirici: modelin düşünme metnini göster (özeti 1-3 dakika uzatır; metin doğrulanmaz).
+                    </span>
+                  </label>
+                )}
               </fieldset>
 
               {/* Bölüm 2: Kişi ve Gelir */}
@@ -824,6 +843,8 @@ export default function App() {
               </div>
             </form>
           </section>
+
+          {progress && <AnalysisProgress progress={progress} />}
 
           {/* HATA MESAJI */}
           {error && (

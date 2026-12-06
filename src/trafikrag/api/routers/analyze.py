@@ -8,10 +8,15 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from functools import lru_cache
-from typing import Any, Literal, Optional
+import json
+import queue
+import threading
+from typing import Any, Callable, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
+from pydantic_core import to_jsonable_python
 
 from trafikrag.calculation.engine import CalculationEngine, deduplicate_warnings
 from trafikrag.calculation.parameters import to_decimal
@@ -51,6 +56,9 @@ class AnalyzeRequest(BaseModel):
     temporary_incapacity_months: Optional[float] = Field(default=None, ge=0.0)
     accident_date: Optional[str] = Field(default=None)
     include_summary: bool = Field(default=True, description="Emsallerden kaynaklı LLM özeti üretilsin mi")
+    show_thinking: bool = Field(
+        default=False, description="Geliştirici: modelin düşünme (CoT) metnini akışta gönder; doğrulanmaz, süreyi uzatır"
+    )
 
 
 @lru_cache(maxsize=1)
@@ -101,10 +109,17 @@ def _case_input(request: AnalyzeRequest) -> CaseInput:
     )
 
 
-def _run(case: CaseInput, backend: PrecedentBackend | None, include_summary: bool, session_factory) -> tuple[AnalysisResult, dict, list[str]]:
+def _run(
+    case: CaseInput,
+    backend: PrecedentBackend | None,
+    request: AnalyzeRequest,
+    session_factory,
+    progress: Callable[[dict], None] | None = None,
+) -> tuple[AnalysisResult, dict, list[str]]:
     """(sonuç, künyeler, ek uyarılar). Emsal tarafı hata verirse yalnızca hesap yapılır."""
     if backend is None or case.case_type == "olum":
-        return analyze(case, engine=engine), {}, ([EMSAL_KAPALI_UYARI] if backend is None and case.case_type != "olum" else [])
+        warnings = [EMSAL_KAPALI_UYARI] if backend is None and case.case_type != "olum" else []
+        return analyze(case, engine=engine, progress=progress), {}, warnings
     try:
         with session_factory() as session:
             corpus = load_corpus(session)
@@ -112,14 +127,18 @@ def _run(case: CaseInput, backend: PrecedentBackend | None, include_summary: boo
             case,
             engine=engine,
             retriever=backend.retriever,
-            llm=backend.llm if include_summary else None,
+            llm=backend.llm if request.include_summary else None,
             facts=corpus.facts,
             court_levels=corpus.court_levels,
+            think=request.include_summary and request.show_thinking,
+            progress=progress,
             **backend.settings,
         )
         return result, corpus.headers, []
     except Exception:
-        return analyze(case, engine=engine), {}, [EMSAL_KAPALI_UYARI]
+        if progress is not None:
+            progress({"type": "stage", "key": "arama", "status": "error", "message": EMSAL_KAPALI_UYARI})
+        return analyze(case, engine=engine, progress=progress), {}, [EMSAL_KAPALI_UYARI]
 
 
 @router.post("")
@@ -129,7 +148,66 @@ def analyze_case(
     session_factory=Depends(get_session_factory),
 ) -> dict[str, Any]:
     case_input = _case_input(request)
-    result, headers, extra_warnings = _run(case_input, backend, request.include_summary, session_factory)
+    return _response(request, case_input, *_run(case_input, backend, request, session_factory))
+
+
+@router.post("/stream")
+def analyze_case_stream(
+    request: AnalyzeRequest,
+    backend: PrecedentBackend | None = Depends(get_precedent_backend),
+    session_factory=Depends(get_session_factory),
+) -> StreamingResponse:
+    """Aynı analiz, ilerleme olaylarıyla: her satır bir JSON (NDJSON). Son satır {"type": "result", "data": ...}.
+
+    Olaylar: {"type": "plan", "stages": [...]} ; {"type": "stage", "key", "status", "seconds", ...} ;
+    özet sırasında {"type": "prompt", "tokens_estimate"}, {"type": "thinking" | "content", "text"}, {"type": "done", ...}.
+    """
+    case_input = _case_input(request)
+    events: queue.Queue = queue.Queue()
+
+    def worker() -> None:
+        try:
+            result = _response(request, case_input, *_run(case_input, backend, request, session_factory, events.put))
+            events.put({"type": "result", "data": result})
+        except Exception as exc:  # beklenmeyen hata: akış yarıda kalmasın
+            events.put({"type": "error", "message": f"Analiz tamamlanamadı: {type(exc).__name__}"})
+        finally:
+            events.put(None)
+
+    def lines():
+        yield _line({"type": "plan", "stages": _plan(case_input, backend, request)})
+        threading.Thread(target=worker, daemon=True).start()
+        while (event := events.get()) is not None:
+            yield _line(event)
+
+    return StreamingResponse(lines(), media_type="application/x-ndjson")
+
+
+STAGE_LABELS = {
+    "hesap": "Tazminat hesabı",
+    "arama": "Benzer kararların aranması",
+    "dagilim": "Karar bilgileri ve sonuç dağılımı",
+    "ozet": "Kaynaklı özetin yazılması (dil modeli)",
+}
+
+
+def _plan(case: CaseInput, backend: PrecedentBackend | None, request: AnalyzeRequest) -> list[dict]:
+    keys = ["hesap"]
+    if backend is not None and case.case_type != "olum":
+        keys += ["arama", "dagilim"]
+        if request.include_summary and backend.llm is not None:
+            keys.append("ozet")
+    return [{"key": k, "label": STAGE_LABELS[k]} for k in keys]
+
+
+def _line(event: dict) -> bytes:
+    # to_jsonable_python: Decimal -> str, normal yanıtla aynı serileştirme
+    return (json.dumps(to_jsonable_python(event), ensure_ascii=False) + "\n").encode("utf-8")
+
+
+def _response(
+    request: AnalyzeRequest, case_input: CaseInput, result: AnalysisResult, headers: dict, extra_warnings: list[str]
+) -> dict[str, Any]:
 
     comp = dict(result.compensation or {})
     costs = dict(result.costs or {})

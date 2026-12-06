@@ -15,8 +15,9 @@ düzeye ayrılmış outcome_stats ile yeniden kuruldu.
 """
 from __future__ import annotations
 
+import time
 from dataclasses import asdict
-from typing import Any
+from typing import Any, Callable
 
 from trafikrag.calculation.engine import CalculationEngine, deduplicate_warnings
 from trafikrag.domain.analysis import AnalysisResult, CaseInput, validate_case
@@ -81,6 +82,8 @@ def analyze(
     min_decisions: int = DEFAULT_MIN_DECISIONS,
     min_samples: int = DEFAULT_MIN_SAMPLES,
     summary_chunks: int = DEFAULT_SUMMARY_CHUNKS,
+    think: bool = False,
+    progress: Callable[[dict], None] | None = None,
 ) -> AnalysisResult:
     """Formdan sonuca tek giriş noktası.
 
@@ -96,7 +99,21 @@ def analyze(
     summary_chunks: LLM özetine giden en iyi parça sayısı (geniş aday kümesinin tamamı gönderilmez).
 
     LLM özeti risk["summary"] alanında ayrıca, AnalysisResult.summary içinde hesap özetinin ardından döner.
+    think: LLM'in düşünme (CoT) metnini de üret (doğrulanmaz, yalnızca ilerleme olaylarında akar).
+    progress: aşama olayları için geri çağırma; {"type": "stage", "key", "status": "start" | "done",
+        "seconds", ...} ve özet sırasında LLM akış olayları ({"type": "prompt" | "thinking" | "content" | "done"}).
     """
+    notify = progress or (lambda event: None)
+    clock: dict[str, float] = {}
+
+    def start(key: str, **extra: Any) -> None:
+        clock[key] = time.perf_counter()
+        notify({"type": "stage", "key": key, "status": "start", **extra})
+
+    def done(key: str, **extra: Any) -> None:
+        notify({"type": "stage", "key": key, "status": "done",
+                "seconds": round(time.perf_counter() - clock.get(key, time.perf_counter()), 2), **extra})
+
     # Kapsam dışı: hesap, arama ve LLM yok; hesapla ilgili girdi uyarıları da anlamsız olduğundan eklenmez
     if case.case_type == "olum":
         return AnalysisResult(
@@ -115,8 +132,10 @@ def analyze(
         )
 
     # 1. Hesap: emsalden bağımsız, tüm tutarlar Decimal
+    start("hesap")
     calc = (engine or CalculationEngine()).calculate(case)
     warnings: list[str] = list(calc.warnings)
+    done("hesap")
 
     if retriever is None:
         return AnalysisResult(
@@ -130,9 +149,11 @@ def analyze(
     # 2. Konu filtreli retrieval; dar kümede yeterli karar yoksa yalnız konu filtresi gevşetilir
     case_type = case.case_type or DEFAULT_CASE_TYPE
     query = build_query_text(case)
+    start("arama")
     relaxed = RelaxingRetriever(retriever, min_decisions=min_decisions).retrieve(
         query, case_type_levels(case_type), case_type=case_type
     )
+    done("arama", decisions=relaxed.decisions, relaxed=relaxed.relaxed)
     if relaxed.relaxed:
         warnings.append(GEVSETME_UYARI)
     decision_ids = _decision_ids(relaxed.results)
@@ -141,6 +162,7 @@ def analyze(
     #    hesaplanır: konu filtresi gevşetildiyse (başka dava türlerinden kararlar karışmış olabilir) ya da
     #    emsal yetersizse gösterilmez; başka kümeden doldurulmaz.
     facts = facts or {}
+    start("dagilim")
     if relaxed.relaxed:
         distribution = {
             "status": "konu_gevsetildi",
@@ -168,19 +190,24 @@ def analyze(
         "outcome_distribution": distribution,
         "precedent_facts": precedent_facts(decision_ids, facts),
     }
+    done("dagilim", distribution_status=distribution["status"], sample_size=distribution["sample_size"])
 
     # 4. LLM özeti: yalnızca karar metninden doğrulanan ifadeler kalır. Model hatası analizi durdurmaz.
     citations = []
     summary = calc.summary
     risk["summary"] = ""
     if llm is not None and relaxed.results:
+        start("ozet", chunks=min(summary_chunks, len(relaxed.results)), think=think)
+        llm_events = {"on_event": notify} if progress is not None else {}
         try:
             text, citations, gen_warnings = summarize(
-                query, relaxed.results[:summary_chunks], llm, case_type=case_type
+                query, relaxed.results[:summary_chunks], llm, case_type=case_type,
+                **({"think": True} if think else {}), **llm_events,
             )
         except Exception:  # ağ, zaman aşımı, model yok
             text, citations, gen_warnings = "", [], [OZET_HATA_UYARI]
         warnings.extend(gen_warnings)
+        done("ozet", statements=len(citations))
         if text:
             risk["summary"] = text
             summary = f"{calc.summary}\n\n{text}"
