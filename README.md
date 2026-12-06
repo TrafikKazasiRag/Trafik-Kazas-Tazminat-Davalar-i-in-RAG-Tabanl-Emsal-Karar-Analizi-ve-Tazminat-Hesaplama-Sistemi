@@ -15,9 +15,12 @@ Trafik kazası tazminat davaları için RAG tabanlı emsal karar analizi ve tazm
 cp .env.example .env
 make install
 make db
+make migrate    # alembic upgrade head
 make run        # http://localhost:8000/api/health
 make test
 ```
+
+> **Veritabanı notu:** `DATABASE_URL` tanımlıyken `python scripts/index_corpus.py` yalnızca `chunks` tablosuna değil `decisions` tablosuna da yazar. Bu yüzden indeksleme öncesinde `make migrate` (`alembic upgrade head`) çalıştırılmalıdır. Yalnızca `decisions` tablosunu doldurmak için `--decisions-only` kullanılabilir.
 
 ## Klasörler
 `configs/` deney ve varsayılan ayarlar · `prompts/` sürümlü prompt'lar · `data/` (Git'e girmez) · `src/trafikrag/` kod · `frontend/` saf HTML/CSS/JS + Bootstrap · `docs/` mimari raporu · `tests/`

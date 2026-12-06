@@ -9,13 +9,20 @@ Veri hattı (clean, dedupe, topic_filter, split, index) çalışıp data/interim
 önce o çalıştırılır; --rerun-ingestion ile zorlanabilir. Komut tekrar çalıştırılabilir (upsert).
 """
 import argparse
+import os
 import sys
 import time
 from pathlib import Path
 
 from trafikrag.bootstrap import build_component, load_config
+from trafikrag.db import DecisionRepository, create_session_factory
 from trafikrag.ingestion.runner import run_pipeline
-from trafikrag.ingestion.steps.index import drop_header_chunks, index_chunks, read_decisions_jsonl
+from trafikrag.ingestion.steps.index import (
+    drop_header_chunks,
+    extract_decision_topics,
+    index_chunks,
+    read_decisions_jsonl,
+)
 
 DRY_RUN_OVERRIDES = {
     "embedder": {"type": "fake", "dim": 16},
@@ -31,6 +38,16 @@ def prepare_chunks(decisions, chunker, keep_headers: bool = False) -> tuple[list
     return drop_header_chunks(chunks)
 
 
+def sync_decisions_to_db(decisions) -> int:
+    """Kararları ve konu etiketlerini PostgreSQL `decisions` tablosuna upsert eder."""
+    topics_by_id = {d.id: extract_decision_topics(d) for d in decisions}
+    session_factory = create_session_factory()
+    with session_factory() as session:
+        written = DecisionRepository(session).upsert_many(decisions, topics_by_id=topics_by_id)
+        session.commit()
+    return written
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--config", type=Path, default=Path("configs/default.yaml"))
@@ -38,6 +55,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--batch-size", type=int, default=64)
     parser.add_argument("--keep-headers", action="store_true", help="künye parçalarını atma")
     parser.add_argument("--rerun-ingestion", action="store_true", help="veri hattını yeniden çalıştır")
+    parser.add_argument("--decisions-only", action="store_true", help="yalnızca decisions tablosunu doldur (embedding yok)")
     parser.add_argument("--dry-run", action="store_true", help="sahte embedder ve bellek içi depolarla dene")
     args = parser.parse_args(argv)
 
@@ -50,6 +68,13 @@ def main(argv: list[str] | None = None) -> int:
     decisions = read_decisions_jsonl(decisions_path)
     if args.limit is not None:
         decisions = decisions[: args.limit]
+
+    if not args.dry_run and (args.decisions_only or os.environ.get("DATABASE_URL")):
+        started_db = time.perf_counter()
+        synced = sync_decisions_to_db(decisions)
+        print(f"{synced} karar `decisions` tablosuna yazıldı ({time.perf_counter() - started_db:.1f} sn)")
+        if args.decisions_only:
+            return 0
 
     if args.dry_run:
         config = {**config, **DRY_RUN_OVERRIDES}

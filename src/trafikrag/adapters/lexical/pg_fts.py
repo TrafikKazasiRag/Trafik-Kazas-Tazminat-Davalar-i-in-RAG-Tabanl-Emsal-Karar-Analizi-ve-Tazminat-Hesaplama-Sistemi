@@ -9,6 +9,7 @@ import os
 import re
 
 from trafikrag.adapters.vector_stores.pgvector import _SCHEMA, _build_where
+from trafikrag.db.session import to_psycopg_dsn
 from trafikrag.domain.decision import Chunk, ScoredChunk
 
 _WORD = re.compile(r"\w+")
@@ -37,7 +38,7 @@ class PgFtsIndex:
     def __init__(self, dsn: str, config: str = "turkish") -> None:
         if not re.fullmatch(r"[a-z_]+", config):
             raise ValueError(f"Geçersiz metin arama yapılandırması: {config!r}")
-        self._dsn = dsn
+        self._dsn = to_psycopg_dsn(dsn)
         self._config = config
         self._conn = None
 
