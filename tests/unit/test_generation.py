@@ -118,3 +118,27 @@ def test_summarize_drops_statements_from_wrong_topic():
     summary, citations, warnings = summarize("yaya kazası", scored, _llm([_statement()]), case_type="olum")
     assert summary == "" and citations == []
     assert any("konu" in w for w in warnings)
+
+def test_summarize_drops_repeated_statements():
+    import json as _json
+
+    from trafikrag.domain.decision import Chunk, ScoredChunk
+    from trafikrag.generation.summarizer import summarize
+
+    chunks = [
+        ScoredChunk(Chunk(f"c{i}", f"karar_{i}", "gerekce", "Davalı sürücü %100 kusurlu bulunmuştur.", {}), 1.0)
+        for i in range(2)
+    ]
+
+    class _LLM:
+        def complete(self, prompt, *, system=None, json_schema=None):
+            return _json.dumps({"statements": [
+                {"text": "Davalı sürücü %100 kusurlu bulunmuştur.", "chunk_id": "c0",
+                 "quote": "Davalı sürücü %100 kusurlu bulunmuştur."},
+                {"text": "Davalı sürücü %100 kusurlu bulunmuştur!", "chunk_id": "c1",
+                 "quote": "Davalı sürücü %100 kusurlu bulunmuştur."},
+            ]})
+
+    text, citations, _ = summarize("soru", chunks, _LLM())
+    assert text == "Davalı sürücü %100 kusurlu bulunmuştur. [1]"
+    assert [c.chunk_id for c in citations] == ["c0"]

@@ -29,6 +29,8 @@ from trafikrag.risk.outcome_stats import DEFAULT_MIN_SAMPLES, compute_outcome_st
 
 DEFAULT_CASE_TYPE = "yaralanma"
 DEFAULT_MIN_DECISIONS = 5
+DEFAULT_SUMMARY_CHUNKS = 6
+OZET_HATA_UYARI = "Kaynaklı özet üretilemedi (dil modeline ulaşılamadı)"
 KAPSAM_DISI_UYARI = "Ölümlü kazalar (destekten yoksun kalma) bu sürümde kapsam dışıdır"
 GEVSETME_UYARI = "Seçilen dava türünde yeterli emsal bulunamadı; konu filtresi kaldırılarak arandı"
 GEVSETME_DAGILIM_UYARI = (
@@ -78,6 +80,7 @@ def analyze(
     engine: CalculationEngine | None = None,
     min_decisions: int = DEFAULT_MIN_DECISIONS,
     min_samples: int = DEFAULT_MIN_SAMPLES,
+    summary_chunks: int = DEFAULT_SUMMARY_CHUNKS,
 ) -> AnalysisResult:
     """Formdan sonuca tek giriş noktası.
 
@@ -90,6 +93,9 @@ def analyze(
         birden fazla parça aynı karardan gelebilir; dağılımın pratikte hesaplanabilmesi için retriever'ın
         top_k / top_n değeri min_samples'tan belirgin biçimde büyük kurulmalı (ör. 50). Varsayılan Retriever
         ayarı (top_k=8) ile dağılım hep "yetersiz_emsal" kalır.
+    summary_chunks: LLM özetine giden en iyi parça sayısı (geniş aday kümesinin tamamı gönderilmez).
+
+    LLM özeti risk["summary"] alanında ayrıca, AnalysisResult.summary içinde hesap özetinin ardından döner.
     """
     # Kapsam dışı: hesap, arama ve LLM yok; hesapla ilgili girdi uyarıları da anlamsız olduğundan eklenmez
     if case.case_type == "olum":
@@ -163,13 +169,20 @@ def analyze(
         "precedent_facts": precedent_facts(decision_ids, facts),
     }
 
-    # 4. LLM özeti: yalnızca karar metninden doğrulanan ifadeler kalır
+    # 4. LLM özeti: yalnızca karar metninden doğrulanan ifadeler kalır. Model hatası analizi durdurmaz.
     citations = []
     summary = calc.summary
+    risk["summary"] = ""
     if llm is not None and relaxed.results:
-        text, citations, gen_warnings = summarize(query, relaxed.results, llm, case_type=case_type)
+        try:
+            text, citations, gen_warnings = summarize(
+                query, relaxed.results[:summary_chunks], llm, case_type=case_type
+            )
+        except Exception:  # ağ, zaman aşımı, model yok
+            text, citations, gen_warnings = "", [], [OZET_HATA_UYARI]
         warnings.extend(gen_warnings)
         if text:
+            risk["summary"] = text
             summary = f"{calc.summary}\n\n{text}"
 
     return AnalysisResult(

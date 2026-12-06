@@ -14,6 +14,7 @@ import sys
 import time
 from pathlib import Path
 
+from trafikrag.env import load_env_file
 from trafikrag.bootstrap import build_component, load_config
 from trafikrag.db import DecisionRepository, create_session_factory
 from trafikrag.ingestion.runner import run_pipeline
@@ -49,6 +50,7 @@ def sync_decisions_to_db(decisions) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    load_env_file()
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--config", type=Path, default=Path("configs/default.yaml"))
     parser.add_argument("--limit", type=int, default=None, help="yalnızca ilk N karar")

@@ -4,7 +4,11 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from trafikrag.api.routers import analyze
+from trafikrag.env import load_env_file
+
+load_env_file()  # DATABASE_URL, APP_CONFIG; router'lar içe aktarılmadan önce
+
+from trafikrag.api.routers import analyze  # noqa: E402
 
 app = FastAPI(
     title="Trafik Kazası Tazminat RAG & Analiz API",

@@ -1,6 +1,6 @@
 EXP ?= default
 
-.PHONY: install db migrate run test ingest eval
+.PHONY: install db migrate index facts run web test ingest eval
 
 install:
 	pip install -e ".[dev]"
@@ -11,8 +11,17 @@ db:
 migrate:
 	alembic upgrade head
 
+index:
+	python scripts/index_corpus.py --config configs/$(or $(CONFIG),mvp).yaml
+
+facts:
+	python scripts/load_facts.py
+
 run:
 	uvicorn trafikrag.api.main:app --reload
+
+web:
+	npm --prefix frontend run dev
 
 test:
 	pytest

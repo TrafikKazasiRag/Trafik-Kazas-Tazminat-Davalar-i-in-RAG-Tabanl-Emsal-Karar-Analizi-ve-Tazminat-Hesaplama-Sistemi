@@ -1,5 +1,6 @@
 """Yalnızca verilen parçalara dayanan kaynaklı özet."""
 import json
+import re
 from pathlib import Path
 
 from trafikrag.domain.analysis import Citation
@@ -30,6 +31,10 @@ SUMMARY_SCHEMA = {
     },
     "required": ["statements"],
 }
+
+
+def _norm_statement(text: str) -> str:
+    return " ".join(re.sub(r"[^\w%]+", " ", text.lower()).split())
 
 
 def format_chunks(scored_chunks: list[ScoredChunk]) -> str:
@@ -64,9 +69,18 @@ def summarize(
         warnings.append("Doğrulanmış ifade kalmadı; kaynaklı özet üretilemedi")
         return "", [], warnings
 
+    # Aynı ifade farklı parçalara atıfla tekrar edilirse yalnızca ilki kalır
+    seen: set[str] = set()
+    unique: list[dict] = []
+    for statement in valid:
+        key = _norm_statement(statement["text"])
+        if key not in seen:
+            seen.add(key)
+            unique.append(statement)
+
     lines: list[str] = []
     citations: list[Citation] = []
-    for number, statement in enumerate(valid, start=1):
+    for number, statement in enumerate(unique, start=1):
         chunk = chunks[statement["chunk_id"]]
         lines.append(f"{statement['text']} [{number}]")
         citations.append(Citation(decision_id=chunk.decision_id, chunk_id=chunk.id, quote=statement["quote"]))

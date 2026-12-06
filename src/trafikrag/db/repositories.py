@@ -153,6 +153,29 @@ class DecisionRepository:
     def count(self) -> int:
         return int(self._session.scalar(select(func.count()).select_from(DecisionRecord)) or 0)
 
+    def headers(self, decision_ids: Sequence[str] | None = None) -> dict[str, dict]:
+        """Karar kimliği -> künye (court, court_level, esas_no, karar_no, date, source_url).
+
+        Bölüm metinleri (sections) okunmaz; kimlik verilmezse bütün kararlar döner.
+        """
+        columns = (
+            DecisionRecord.id, DecisionRecord.court, DecisionRecord.court_level, DecisionRecord.esas_no,
+            DecisionRecord.karar_no, DecisionRecord.date, DecisionRecord.source_url,
+        )
+        stmt = select(*columns)
+        if decision_ids is not None:
+            ids = list(dict.fromkeys(decision_ids))
+            if not ids:
+                return {}
+            stmt = stmt.where(DecisionRecord.id.in_(ids))
+        return {
+            row.id: {
+                "court": row.court, "court_level": row.court_level, "esas_no": row.esas_no,
+                "karar_no": row.karar_no, "date": row.date, "source_url": row.source_url,
+            }
+            for row in self._session.execute(stmt)
+        }
+
     def delete(self, decision_id: str) -> bool:
         record = self.get(decision_id)
         if record is None:
@@ -216,6 +239,13 @@ class FactsRepository:
             return {}
         stmt = select(ExtractedFactsRecord).where(ExtractedFactsRecord.decision_id.in_(ids))
         return {rec.decision_id: rec for rec in self._session.scalars(stmt)}
+
+    def all_domain(self) -> dict[str, ExtractedFacts]:
+        """Bütün kayıtlar, karar kimliği -> ExtractedFacts (analyze() girdisi)."""
+        return {
+            record.decision_id: self.to_domain(record)
+            for record in self._session.scalars(select(ExtractedFactsRecord))
+        }
 
     def list_by_outcome(self, outcome: str, *, limit: int = 100) -> list[ExtractedFactsRecord]:
         stmt = (

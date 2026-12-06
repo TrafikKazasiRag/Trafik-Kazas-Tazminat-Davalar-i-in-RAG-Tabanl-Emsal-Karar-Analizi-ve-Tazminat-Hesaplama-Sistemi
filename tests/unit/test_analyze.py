@@ -1,9 +1,19 @@
 """POST /api/analyze endpoint birim testleri."""
+import pytest
 from fastapi.testclient import TestClient
 
 from trafikrag.api.main import app
+from trafikrag.api.routers.analyze import EMSAL_KAPALI_UYARI, get_precedent_backend
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def _no_precedent_backend():
+    """Bu dosyadaki testler emsal tarafı olmadan (veritabanı ve Ollama yok) çalışır."""
+    app.dependency_overrides[get_precedent_backend] = lambda: None
+    yield
+    app.dependency_overrides.pop(get_precedent_backend, None)
 
 
 def test_analyze_empty_body_returns_200_and_empty_citations():
@@ -12,8 +22,9 @@ def test_analyze_empty_body_returns_200_and_empty_citations():
     data = response.json()
     assert data["status"] == "success"
     assert data["precedent_citations"] == []
-    assert data["calculation_results"]["risk"] == "henüz hesaplanmıyor"
-    assert len(data["calculation_results"]["warnings"]) > 0
+    assert data["calculation_results"]["risk"] == "emsal_aranmadi"
+    assert data["precedent_analysis"] is None
+    assert EMSAL_KAPALI_UYARI in data["calculation_results"]["warnings"]
 
 
 def test_analyze_invalid_date_returns_422():

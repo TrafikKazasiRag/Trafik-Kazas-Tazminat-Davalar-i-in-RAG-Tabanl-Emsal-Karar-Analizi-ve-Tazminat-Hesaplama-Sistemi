@@ -64,6 +64,158 @@ function formatDateTR(isoDate) {
   return `${parts[2]}.${parts[1]}.${parts[0]}`;
 }
 
+const OUTCOME_LABELS = {
+  kabul: 'Kabul',
+  kismen_kabul: 'Kısmen kabul',
+  ret: 'Ret',
+  istinaf_reddi: 'İstinaf başvurusunun reddi',
+  kaldirma: 'Kaldırma (yeniden hüküm)',
+  bozma: 'Bozma',
+};
+
+const AWARDED_ITEM_LABELS = {
+  surekli_isgoremezlik: 'Sürekli iş göremezlik',
+  gecici_isgoremezlik: 'Geçici iş göremezlik',
+  bakici_gideri: 'Bakıcı gideri',
+  tedavi_gideri: 'Tedavi gideri',
+  manevi_tazminat: 'Manevi tazminat',
+  diger: 'Diğer',
+};
+
+const PRECEDENT_LIST_LIMIT = 10;
+
+function formatPercentTR(value) {
+  if (value === null || value === undefined) return '';
+  return `%${(Number(value) * 100).toLocaleString('tr-TR', { maximumFractionDigits: 1 })}`;
+}
+
+function PrecedentFacts({ item }) {
+  const rows = [];
+  if (item.outcome) rows.push(['Sonuç', OUTCOME_LABELS[item.outcome] || item.outcome, null]);
+  if (item.plaintiff_fault !== undefined && item.plaintiff_fault !== null) {
+    rows.push(['Davacı kusuru', formatPercentTR(item.plaintiff_fault), item.evidence?.plaintiff_fault]);
+  }
+  if (item.disability_rate !== undefined && item.disability_rate !== null) {
+    rows.push(['Maluliyet', formatPercentTR(item.disability_rate), item.evidence?.disability_rate]);
+  }
+  if (item.injury_type) rows.push(['Yaralanma', item.injury_type, item.evidence?.injury_type]);
+  Object.entries(item.awarded_items || {}).forEach(([key, amount]) => {
+    rows.push([
+      `Hükmedilen: ${AWARDED_ITEM_LABELS[key] || key}`,
+      formatCurrencyTR(amount),
+      item.evidence?.[`awarded_items.${key}`],
+    ]);
+  });
+  return (
+    <ul className="space-y-1.5 text-xs text-[#1B2430]">
+      {rows.map(([label, value, quote], idx) => (
+        <li key={idx}>
+          <span className="text-[#566070]">{label}:</span> <span className="font-medium">{value}</span>
+          {quote && (
+            <blockquote className="mt-0.5 border-l-2 border-[#D9DEE5] pl-2 text-[#566070] italic">
+              “{quote}”
+            </blockquote>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function PrecedentSection({ analysis, title }) {
+  if (!analysis) {
+    return (
+      <div className="space-y-2.5 print-block">
+        <h3 className="font-serif-heading text-base text-[#1B2430]">{title}</h3>
+        <div className="bg-[#F6F7F9] border border-[#D9DEE5] rounded-[4px] p-4 text-xs text-[#566070]">
+          Emsal araması bu hesaplamada yapılamadı. Yalnızca girilen bilgilere dayalı hesap gösterilmektedir.
+        </div>
+      </div>
+    );
+  }
+  const dist = analysis.outcome_distribution;
+  const precedents = analysis.precedents || [];
+  return (
+    <div className="space-y-4 print-block">
+      <h3 className="font-serif-heading text-base text-[#1B2430]">{title}</h3>
+      <p className="text-xs text-[#566070] leading-relaxed">
+        Girilen olaya en çok benzeyen {analysis.retrieved_decisions} karar bulundu
+        {analysis.relaxed ? ' (seçilen dava türünde yeterli karar olmadığı için konu filtresi kaldırıldı)' : ''}.
+        Aşağıdaki bilgiler kararların kendi metinlerinden alınmıştır; tutar hesabına katılmaz.
+      </p>
+
+      {analysis.summary && (
+        <div className="bg-[#F6F7F9] border border-[#D9DEE5] rounded-[4px] p-4 space-y-3">
+          <h4 className="text-sm font-medium text-[#1B2430]">Emsallerden kaynaklı özet</h4>
+          <div className="text-xs text-[#1B2430] leading-relaxed whitespace-pre-line">{analysis.summary}</div>
+          <ol className="space-y-1.5 text-xs text-[#566070]">
+            {(analysis.citations || []).map((c) => (
+              <li key={c.number}>
+                [{c.number}] {c.court} — {c.case_no} ({formatDateTR(c.date)}): “{c.quote}”
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+
+      <div className="bg-[#F6F7F9] border border-[#D9DEE5] rounded-[4px] p-4 space-y-2">
+        <h4 className="text-sm font-medium text-[#1B2430]">Benzer ilk derece kararlarında sonuç dağılımı</h4>
+        {dist && dist.status === 'ok' && dist.probabilities ? (
+          <>
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="text-[#566070] text-left">
+                  <th className="py-1 font-normal">Sonuç</th>
+                  <th className="py-1 font-normal text-right">Karar</th>
+                  <th className="py-1 font-normal text-right">Oran</th>
+                  <th className="py-1 font-normal text-right">%95 güven aralığı</th>
+                </tr>
+              </thead>
+              <tbody>
+                {Object.entries(dist.probabilities).map(([key, p]) => (
+                  <tr key={key} className="border-t border-[#D9DEE5]">
+                    <td className="py-1.5">{OUTCOME_LABELS[key] || key}</td>
+                    <td className="py-1.5 text-right tabular-nums">{p.count}</td>
+                    <td className="py-1.5 text-right tabular-nums">{formatPercentTR(p.proportion)}</td>
+                    <td className="py-1.5 text-right tabular-nums">
+                      {formatPercentTR(p.wilson_95_ci[0])} – {formatPercentTR(p.wilson_95_ci[1])}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="text-xs text-[#566070]">
+              {dist.sample_size} ilk derece kararı sayıldı. {(dist.warnings || []).join(' ')}
+            </p>
+          </>
+        ) : (
+          <p className="text-xs text-[#566070]">{dist?.message || 'Sonuç dağılımı gösterilmiyor.'}</p>
+        )}
+      </div>
+
+      {precedents.length > 0 && (
+        <div className="space-y-3">
+          <h4 className="text-sm font-medium text-[#1B2430]">
+            En benzer kararlar ({Math.min(precedents.length, PRECEDENT_LIST_LIMIT)} / {precedents.length})
+          </h4>
+          {precedents.slice(0, PRECEDENT_LIST_LIMIT).map((item) => (
+            <div
+              key={item.decision_id}
+              className="bg-[#FFFFFF] border border-[#D9DEE5] rounded-[4px] p-4 space-y-2"
+            >
+              <div className="text-xs font-semibold text-[#1B2430]">
+                {item.court} — {item.case_no} ({formatDateTR(item.date)})
+                <span className="ml-2 font-normal text-[#566070]">{item.court_level}</span>
+              </div>
+              <PrecedentFacts item={item} />
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function App() {
   const [currentView, setCurrentView] = useState('landing'); // 'landing' | 'calculator'
 
@@ -72,6 +224,9 @@ export default function App() {
   }, []);
 
   const [formData, setFormData] = useState({
+    case_type: 'yaralanma',
+    narrative: '',
+    include_summary: true,
     accident_type: '',
     victim_role: '',
     seatbelt_or_helmet: '',
@@ -91,7 +246,8 @@ export default function App() {
   const [error, setError] = useState(null);
 
   const handleChange = (e) => {
-    const { name, value } = e.target;
+    const { name, type, checked } = e.target;
+    const value = type === 'checkbox' ? checked : e.target.value;
 
     if (name === 'victim_role' && value === 'yaya') {
       setFormData((prev) => ({
@@ -119,6 +275,9 @@ export default function App() {
     }
 
     const payload = {
+      case_type: formData.case_type || null,
+      narrative: formData.narrative.trim() || null,
+      include_summary: formData.include_summary,
       accident_type: formData.accident_type || null,
       victim_role: formData.victim_role || null,
       seatbelt_or_helmet: seatbeltVal,
@@ -353,6 +512,57 @@ export default function App() {
                     </select>
                   </div>
                 </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                  <div>
+                    <label htmlFor="case_type" className="block text-sm font-medium text-[#1B2430]">
+                      Dava türü
+                    </label>
+                    <p className="text-xs text-[#566070] mt-0.5 mb-1.5">
+                      Emsal araması bu türdeki kararlarla sınırlandırılır.
+                    </p>
+                    <select
+                      id="case_type"
+                      name="case_type"
+                      value={formData.case_type}
+                      onChange={handleChange}
+                      className="w-full bg-[#FFFFFF] border border-[#D9DEE5] rounded-[4px] px-3 py-2 text-sm text-[#1B2430] focus:outline-none focus:border-[#1F3A5F]"
+                    >
+                      <option value="yaralanma">Yaralanmalı kaza</option>
+                      <option value="olum">Ölümlü kaza (bu sürümde kapsam dışı)</option>
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="narrative" className="block text-sm font-medium text-[#1B2430]">
+                    Olayın kısa anlatımı
+                  </label>
+                  <p className="text-xs text-[#566070] mt-0.5 mb-1.5">
+                    Kazanın nasıl olduğu, yaralanma ve kusur durumu. Benzer kararlar bu metne göre aranır;
+                    kişisel bilgi (ad, plaka, T.C. kimlik no) yazmayınız.
+                  </p>
+                  <textarea
+                    id="narrative"
+                    name="narrative"
+                    rows={4}
+                    maxLength={5000}
+                    value={formData.narrative}
+                    onChange={handleChange}
+                    className="w-full bg-[#FFFFFF] border border-[#D9DEE5] rounded-[4px] px-3 py-2 text-sm text-[#1B2430] focus:outline-none focus:border-[#1F3A5F]"
+                  />
+                </div>
+                <label className="flex items-start gap-2 text-xs text-[#566070]">
+                  <input
+                    type="checkbox"
+                    name="include_summary"
+                    checked={formData.include_summary}
+                    onChange={handleChange}
+                    className="mt-0.5"
+                  />
+                  <span>
+                    Emsallerden kaynaklı özet üret (yerel dil modeliyle bir iki dakika sürebilir; tutarlar
+                    bundan etkilenmez).
+                  </span>
+                </label>
               </fieldset>
 
               {/* Bölüm 2: Kişi ve Gelir */}
@@ -609,7 +819,7 @@ export default function App() {
                   disabled={loading}
                   className="px-6 py-2.5 text-sm font-medium text-[#FFFFFF] bg-[#1F3A5F] hover:bg-[#172C49] disabled:opacity-50 rounded-[4px] transition-colors cursor-pointer"
                 >
-                  {loading ? 'Hesaplanıyor...' : 'Tazminat Hesapla'}
+                  {loading ? 'Hesaplanıyor, emsaller aranıyor...' : 'Tazminat Hesapla'}
                 </button>
               </div>
             </form>
@@ -642,6 +852,12 @@ export default function App() {
                   Hesaplama özeti (PDF)
                 </button>
               </div>
+
+              {result.status === 'kapsam_disi' && (
+                <div className="bg-[#FFF6E5] border border-[#C98A2E] rounded-[4px] p-4 text-xs text-[#4A3500] print-block">
+                  {result.message}
+                </div>
+              )}
 
               {/* Motor Doğrulama Hataları */}
               {engineErrors.length > 0 && (
@@ -889,33 +1105,10 @@ export default function App() {
               )}
 
               {/* 5. Emsal Kararlar */}
-              <div className="space-y-2.5 print-block">
-                <h3 className="font-serif-heading text-base text-[#1B2430]">
-                  {warnings.length > 0
-                    ? '5. Emsal Kararlar'
-                    : '4. Emsal Kararlar'}
-                </h3>
-                {result?.precedent_citations && result.precedent_citations.length > 0 ? (
-                  <div className="space-y-3">
-                    {result.precedent_citations.map((item, idx) => (
-                      <div
-                        key={idx}
-                        className="bg-[#F6F7F9] border border-[#D9DEE5] rounded-[4px] p-4 space-y-1.5"
-                      >
-                        <div className="text-xs font-semibold text-[#1B2430]">
-                          {item.court} — {item.case_no} ({formatDateTR(item.date)})
-                        </div>
-                        <p className="text-xs text-[#566070] leading-relaxed">{item.summary}</p>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="bg-[#F6F7F9] border border-[#D9DEE5] rounded-[4px] p-4 text-xs text-[#566070]">
-                    Emsal karar analizi henüz bağlı değildir. Dava risk ve kazanma olasılığı
-                    hesaplaması emsal veri tabanı entegrasyonu sonrasında eklenecektir.
-                  </div>
-                )}
-              </div>
+              <PrecedentSection
+                analysis={result?.precedent_analysis}
+                title={warnings.length > 0 ? '5. Emsal Kararlar' : '4. Emsal Kararlar'}
+              />
 
               {/* 6. Hesabın Dayanakları ve Yasal Uyarı */}
               <div className="space-y-2.5 print-block">
