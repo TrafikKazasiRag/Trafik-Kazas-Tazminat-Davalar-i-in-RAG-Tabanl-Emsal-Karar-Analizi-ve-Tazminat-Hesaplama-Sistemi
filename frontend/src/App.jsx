@@ -85,6 +85,69 @@ const AWARDED_ITEM_LABELS = {
 
 const PRECEDENT_LIST_LIMIT = 10;
 
+// Hukuki terimler için kısa açıklamalar (ipucu ve terimler kutusu)
+const TERMS = {
+  kabul: 'Kabul: mahkeme davacının istediği tutarın tamamına hükmetti.',
+  kismen_kabul: 'Kısmen kabul: mahkeme istenen tutarın bir kısmına hükmetti, kalanını reddetti.',
+  ret: 'Ret: mahkeme davacının talebini reddetti.',
+  ilk_derece: 'İlk derece: davaya ilk bakan mahkeme (ör. asliye ticaret mahkemesi). Dağılım yalnızca bu kararlardan hesaplanır.',
+  istinaf: 'İstinaf (BAM): ilk derece kararına itiraz üzerine bakan bölge adliye mahkemesi. Bu kararlar davanın değil itirazın sonucunu gösterdiği için dağılıma katılmaz.',
+  olasi_aralik: 'Olası aralık: karar sayısı az olduğu için oran kesin değildir; gerçek oranın %95 olasılıkla bu aralıkta olduğu tahmin edilir.',
+  genel_sartlar: 'ZMSS Genel Şartları: zorunlu trafik sigortası genel şartlarındaki hesap yöntemi (TRH-2010 tablosu, %1,65 iskonto).',
+  yargitay: 'Yargıtay yöntemi: Yargıtay 4. Hukuk Dairesi uygulamasındaki hesap (gelirin her yıl artacağı varsayılır).',
+};
+
+function Term({ tip, children }) {
+  return (
+    <span className="inline-flex items-baseline gap-0.5">
+      <span className="underline decoration-dotted decoration-[#8A93A0] underline-offset-2 cursor-help" title={tip}>
+        {children}
+      </span>
+      <span className="text-[10px] text-[#8A93A0] cursor-help" title={tip} aria-label={tip} role="img">
+        ⓘ
+      </span>
+    </span>
+  );
+}
+
+function Collapsible({ title, count, defaultOpen = false, children }) {
+  return (
+    <details open={defaultOpen} className="group border border-[#D9DEE5] rounded-[4px] print-block">
+      <summary className="cursor-pointer select-none list-none flex items-center justify-between gap-3 px-4 py-3 bg-[#F6F7F9] rounded-[4px]">
+        <span className="font-serif-heading text-base text-[#1B2430]">
+          {title}
+          {count !== undefined && <span className="ml-2 text-xs font-sans text-[#566070]">({count})</span>}
+        </span>
+        <span className="text-xs text-[#566070] group-open:rotate-180 transition-transform" aria-hidden="true">
+          ▾
+        </span>
+      </summary>
+      <div className="p-4 space-y-3">{children}</div>
+    </details>
+  );
+}
+
+// Sayıya iyelik eki: 30'u, 6'sı, 2'si, 1'i (son okunan sözcüğe göre)
+const ONES_SUFFIX = ['', "'i", "'si", "'ü", "'ü", "'i", "'sı", "'si", "'i", "'u"];
+const TENS_SUFFIX = ['', "'u", "'si", "'u", "'ı", "'si", "'ı", "'i", "'i", "'ı"];
+
+function possessive(n) {
+  if (n === 0) return "0'ı";
+  if (n % 10) return `${n}${ONES_SUFFIX[n % 10]}`;
+  if (n % 100) return `${n}${TENS_SUFFIX[(n % 100) / 10]}`;
+  if (n % 1000) return `${n}'ü`;
+  return `${n}'i`;
+}
+
+function outcomeSentence(dist) {
+  if (!dist || dist.status !== 'ok' || !dist.probabilities) return null;
+  const parts = Object.entries(dist.probabilities)
+    .filter(([, p]) => p.count > 0)
+    .sort((a, b) => b[1].count - a[1].count)
+    .map(([key, p]) => `${possessive(p.count)} ${(OUTCOME_LABELS[key] || key).toLocaleLowerCase('tr-TR')}`);
+  return `Benzer ${dist.sample_size} ilk derece kararının ${parts.join(', ')} ile sonuçlandı.`;
+}
+
 function formatPercentTR(value) {
   if (value === null || value === undefined) return '';
   return `%${(Number(value) * 100).toLocaleString('tr-TR', { maximumFractionDigits: 1 })}`;
@@ -92,7 +155,7 @@ function formatPercentTR(value) {
 
 function PrecedentFacts({ item }) {
   const rows = [];
-  if (item.outcome) rows.push(['Sonuç', OUTCOME_LABELS[item.outcome] || item.outcome, null]);
+  rows.push(['Sonuç', item.outcome ? OUTCOME_LABELS[item.outcome] || item.outcome : 'Karar metninden okunamadı', null]);
   if (item.plaintiff_fault !== undefined && item.plaintiff_fault !== null) {
     rows.push(['Davacı kusuru', formatPercentTR(item.plaintiff_fault), item.evidence?.plaintiff_fault]);
   }
@@ -123,22 +186,42 @@ function PrecedentFacts({ item }) {
   );
 }
 
-function PrecedentSection({ analysis, title }) {
+function PrecedentNotes({ notes, audit, kept }) {
+  const dropped = (audit || []).filter((a) => /^ifade \d+:/.test(a)).length;
+  if (!(notes || []).length && !dropped) return null;
+  return (
+    <div className="space-y-1.5">
+      <h4 className="text-sm font-medium text-[#1B2430]">Bu bölümle ilgili notlar</h4>
+      <ul className="list-disc pl-5 space-y-1 text-xs text-[#566070] leading-relaxed">
+        {(notes || []).map((n, idx) => (
+          <li key={idx}>{n}</li>
+        ))}
+        {dropped > 0 && (
+          <li>
+            Dil modelinin yazdığı ifadelerden {dropped} tanesi karar metninde birebir doğrulanamadığı için özete
+            alınmadı{kept ? `; ${kept} doğrulanmış ifade gösteriliyor` : ''}.
+          </li>
+        )}
+      </ul>
+    </div>
+  );
+}
+
+function PrecedentSection({ analysis, notes, audit }) {
   if (!analysis) {
     return (
-      <div className="space-y-2.5 print-block">
-        <h3 className="font-serif-heading text-base text-[#1B2430]">{title}</h3>
+      <div className="space-y-3">
         <div className="bg-[#F6F7F9] border border-[#D9DEE5] rounded-[4px] p-4 text-xs text-[#566070]">
           Emsal araması bu hesaplamada yapılamadı. Yalnızca girilen bilgilere dayalı hesap gösterilmektedir.
         </div>
+        <PrecedentNotes notes={notes} audit={audit} kept={0} />
       </div>
     );
   }
   const dist = analysis.outcome_distribution;
   const precedents = analysis.precedents || [];
   return (
-    <div className="space-y-4 print-block">
-      <h3 className="font-serif-heading text-base text-[#1B2430]">{title}</h3>
+    <div className="space-y-4">
       <p className="text-xs text-[#566070] leading-relaxed">
         Girilen olaya en çok benzeyen {analysis.retrieved_decisions} karar bulundu
         {analysis.relaxed ? ' (seçilen dava türünde yeterli karar olmadığı için konu filtresi kaldırıldı)' : ''}.
@@ -147,7 +230,11 @@ function PrecedentSection({ analysis, title }) {
 
       {analysis.summary && (
         <div className="bg-[#F6F7F9] border border-[#D9DEE5] rounded-[4px] p-4 space-y-3">
-          <h4 className="text-sm font-medium text-[#1B2430]">Emsallerden kaynaklı özet</h4>
+          <h4 className="text-sm font-medium text-[#1B2430]">Benzer kararlarda neler tespit edildi</h4>
+          <p className="text-[11px] text-[#566070]">
+            Aşağıdaki cümleler sizin davanızla ilgili değil, benzer kararlarda mahkemenin tespit ettikleridir.
+            Her cümlenin dayandığı karar ve kararın kendi metninden alıntı altında verilmiştir.
+          </p>
           <div className="text-xs text-[#1B2430] leading-relaxed whitespace-pre-line">{analysis.summary}</div>
           <ol className="space-y-1.5 text-xs text-[#566070]">
             {(analysis.citations || []).map((c) => (
@@ -160,7 +247,9 @@ function PrecedentSection({ analysis, title }) {
       )}
 
       <div className="bg-[#F6F7F9] border border-[#D9DEE5] rounded-[4px] p-4 space-y-2">
-        <h4 className="text-sm font-medium text-[#1B2430]">Benzer ilk derece kararlarında sonuç dağılımı</h4>
+        <h4 className="text-sm font-medium text-[#1B2430]">
+          Benzer <Term tip={TERMS.ilk_derece}>ilk derece</Term> kararlarında sonuç dağılımı
+        </h4>
         {dist && dist.status === 'ok' && dist.probabilities ? (
           <>
             <table className="w-full text-xs">
@@ -169,13 +258,17 @@ function PrecedentSection({ analysis, title }) {
                   <th className="py-1 font-normal">Sonuç</th>
                   <th className="py-1 font-normal text-right">Karar</th>
                   <th className="py-1 font-normal text-right">Oran</th>
-                  <th className="py-1 font-normal text-right">%95 güven aralığı</th>
+                  <th className="py-1 font-normal text-right">
+                    <Term tip={TERMS.olasi_aralik}>Olası aralık</Term>
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {Object.entries(dist.probabilities).map(([key, p]) => (
                   <tr key={key} className="border-t border-[#D9DEE5]">
-                    <td className="py-1.5">{OUTCOME_LABELS[key] || key}</td>
+                    <td className="py-1.5">
+                      {TERMS[key] ? <Term tip={TERMS[key]}>{OUTCOME_LABELS[key] || key}</Term> : OUTCOME_LABELS[key] || key}
+                    </td>
                     <td className="py-1.5 text-right tabular-nums">{p.count}</td>
                     <td className="py-1.5 text-right tabular-nums">{formatPercentTR(p.proportion)}</td>
                     <td className="py-1.5 text-right tabular-nums">
@@ -185,9 +278,7 @@ function PrecedentSection({ analysis, title }) {
                 ))}
               </tbody>
             </table>
-            <p className="text-xs text-[#566070]">
-              {dist.sample_size} ilk derece kararı sayıldı. {(dist.warnings || []).join(' ')}
-            </p>
+            <p className="text-xs text-[#566070]">{outcomeSentence(dist)} Bu bir tahmin değildir.</p>
           </>
         ) : (
           <p className="text-xs text-[#566070]">{dist?.message || 'Sonuç dağılımı gösterilmiyor.'}</p>
@@ -206,13 +297,19 @@ function PrecedentSection({ analysis, title }) {
             >
               <div className="text-xs font-semibold text-[#1B2430]">
                 {item.court} — {item.case_no} ({formatDateTR(item.date)})
-                <span className="ml-2 font-normal text-[#566070]">{item.court_level}</span>
+                <span className="ml-2 font-normal text-[#566070]">
+                  <Term tip={item.court_level.startsWith('İstinaf') ? TERMS.istinaf : TERMS.ilk_derece}>
+                    {item.court_level}
+                  </Term>
+                </span>
               </div>
               <PrecedentFacts item={item} />
             </div>
           ))}
         </div>
       )}
+
+      <PrecedentNotes notes={notes} audit={audit} kept={(analysis.citations || []).length} />
     </div>
   );
 }
@@ -319,6 +416,7 @@ export default function App() {
   };
 
   const handlePrint = () => {
+    document.querySelectorAll('details').forEach((d) => d.setAttribute('open', ''));
     window.print();
   };
 
@@ -328,6 +426,21 @@ export default function App() {
   const engineErrors = result?.calculation_results?.errors || comp?.errors || [];
   const methodComparison = comp?.method_comparison || null;
   const caseSummary = result?.case_summary || {};
+  const warningGroups = result?.warning_groups || { hesap: warnings, emsal: [], denetim: [] };
+  const methodTotals = methodComparison
+    ? Object.values(methodComparison)
+        .map((d) => Number(d?.net_total))
+        .filter((v) => !Number.isNaN(v))
+    : [];
+  const methodRange =
+    methodTotals.length > 1 ? [Math.min(...methodTotals), Math.max(...methodTotals)] : null;
+  const precedentLine = (() => {
+    const pa = result?.precedent_analysis;
+    if (!pa) return 'Emsal araması bu hesaplamada yapılamadı.';
+    const sentence = outcomeSentence(pa.outcome_distribution);
+    if (sentence) return `${sentence} Bu bir tahmin değildir.`;
+    return `Girilen olaya benzeyen ${pa.retrieved_decisions} karar bulundu; sonuç dağılımı için yeterli ilk derece kararı yok.`;
+  })();
   const todayFormatted = new Date().toLocaleDateString('tr-TR');
 
   return (
@@ -884,7 +997,7 @@ export default function App() {
               {engineErrors.length > 0 && (
                 <div className="bg-[#FFF6E5] border border-[#C98A2E] rounded-[4px] p-4 space-y-2 text-[#4A3500] print-block">
                   <h3 className="font-serif-heading text-sm text-[#4A3500]">
-                    Doğrulama Hatası (Hesaplama Yapılamadı)
+                    Hesap yapılamadı: girilen bilgileri kontrol edin
                   </h3>
                   <ul className="list-disc pl-5 space-y-1 text-xs leading-relaxed">
                     {engineErrors.map((errMsg, idx) => (
@@ -894,25 +1007,205 @@ export default function App() {
                 </div>
               )}
 
-              {/* 1. Eksik / Varsayılan Bilgi Uyarıları (Yalnızca Sarı Ton) */}
-              {warnings.length > 0 && (
-                <div className="bg-[#FFF6E5] border border-[#E6C88A] rounded-[4px] p-4 space-y-2 text-[#4A3500] print-block">
-                  <h3 className="font-serif-heading text-sm text-[#4A3500]">
-                    1. Eksik veya Varsayılan Bilgi Uyarıları
-                  </h3>
-                  <ul className="list-disc pl-5 space-y-1 text-xs leading-relaxed">
-                    {warnings.map((w, idx) => (
-                      <li key={idx}>{w}</li>
-                    ))}
-                  </ul>
+              {/* Sonuç özeti */}
+              {engineErrors.length === 0 && result.status !== 'kapsam_disi' && (
+                <div className="border border-[#1F3A5F] rounded-[4px] p-5 space-y-4 print-block">
+                  <h3 className="font-serif-heading text-lg text-[#1B2430]">Sonuç özeti</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                      <div className="text-xs text-[#566070]">Tahmini net maddi tazminat</div>
+                      <div className="text-xl font-semibold text-[#1F3A5F] tabular-nums mt-0.5">
+                        {formatCurrencyTR(comp.net_total)}
+                      </div>
+                      <div className="text-[11px] text-[#566070] mt-0.5">{formatRuleVersion(comp.rule_version)}</div>
+                    </div>
+                    {methodRange && (
+                      <div>
+                        <div className="text-xs text-[#566070]">İki yöntemle hesaplanan aralık</div>
+                        <div className="text-base font-medium text-[#1B2430] tabular-nums mt-0.5">
+                          {formatCurrencyTR(methodRange[0])} – {formatCurrencyTR(methodRange[1])}
+                        </div>
+                        <div className="text-[11px] text-[#566070] mt-0.5">
+                          <Term tip={TERMS.genel_sartlar}>Genel Şartlar</Term> ve{' '}
+                          <Term tip={TERMS.yargitay}>Yargıtay</Term> yöntemleri
+                        </div>
+                      </div>
+                    )}
+                    {costs?.total_upfront_costs !== undefined && (
+                      <div>
+                        <div className="text-xs text-[#566070]">Dava açılırken ödenecek harç</div>
+                        <div className="text-base font-medium text-[#1B2430] tabular-nums mt-0.5">
+                          {formatCurrencyTR(costs.total_upfront_costs)}
+                        </div>
+                        <div className="text-[11px] text-[#566070] mt-0.5">Başvurma ve peşin harç</div>
+                      </div>
+                    )}
+                  </div>
+                  <div className="text-xs text-[#1B2430] leading-relaxed border-t border-[#D9DEE5] pt-3 space-y-1">
+                    {precedentLine && <p>{precedentLine}</p>}
+                    {warningGroups.hesap.length > 0 && (
+                      <p className="text-[#566070]">
+                        Hesapta {warningGroups.hesap.length} varsayım veya kontrol notu var; aşağıda listelenmiştir.
+                      </p>
+                    )}
+                  </div>
                 </div>
               )}
 
-              {/* 2. Girdi Özeti */}
-              <div className="space-y-2.5 print-block">
-                <h3 className="font-serif-heading text-base text-[#1B2430]">
-                  {warnings.length > 0 ? '2. Girdi Özeti' : '1. Girdi Özeti'}
-                </h3>
+              {warningGroups.hesap.length > 0 && (
+                <Collapsible title="Hesapta yapılan varsayımlar ve kontrol edilecekler" count={warningGroups.hesap.length} defaultOpen>
+                  <ul className="list-disc pl-5 space-y-1.5 text-xs text-[#4A3500] leading-relaxed">
+                    {warningGroups.hesap.map((w, idx) => (
+                      <li key={idx}>{w}</li>
+                    ))}
+                  </ul>
+                </Collapsible>
+              )}
+
+              {engineErrors.length === 0 && result.status !== 'kapsam_disi' && (
+                <Collapsible title="Tazminat hesabı ayrıntısı" defaultOpen>
+                <div className="overflow-x-auto border border-[#D9DEE5] rounded-[4px]">
+                  <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                    <thead>
+                      <tr className="bg-[#F6F7F9] border-b border-[#D9DEE5] text-[#1B2430]">
+                        <th className="py-2.5 px-4 font-semibold">Zarar Kalemi</th>
+                        <th className="py-2.5 px-4 font-semibold">Hukuki / Aktüeryal Dayanak</th>
+                        <th className="py-2.5 px-4 font-semibold text-right">Hesaplanan Tutar</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#D9DEE5]">
+                      <tr>
+                        <td className="py-3 px-4 font-medium text-[#1B2430]">
+                          Sürekli İş Göremezlik (Kalıcı Maluliyet)
+                        </td>
+                        <td className="py-3 px-4 text-xs text-[#566070]">
+                          TBK m. 54/3 — {formatRuleVersion(comp.rule_version)}
+                        </td>
+                        <td className="py-3 px-4 text-right font-medium text-[#1B2430] tabular-nums">
+                          {formatCurrencyTR(comp.items?.permanent_disability?.amount)}
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="py-3 px-4 font-medium text-[#1B2430]">
+                          Geçici İş Göremezlik Tazminatı
+                        </td>
+                        <td className="py-3 px-4 text-xs text-[#566070]">
+                          TBK m. 54/2, Tedavi ve İyileşme Süresi Gelir Kaybı Esası
+                        </td>
+                        <td className="py-3 px-4 text-right font-medium text-[#1B2430] tabular-nums">
+                          {caseSummary.temporary_incapacity_months === null ||
+                          caseSummary.temporary_incapacity_months === undefined
+                            ? <span className="text-[#566070] font-normal">Girilmedi</span>
+                            : formatCurrencyTR(comp.items?.temporary_disability?.amount)}
+                        </td>
+                      </tr>
+                      {caseSummary.non_pecuniary_claim !== null &&
+                        caseSummary.non_pecuniary_claim !== undefined &&
+                        Number(caseSummary.non_pecuniary_claim) > 0 && (
+                          <tr>
+                            <td className="py-3 px-4 font-medium text-[#1B2430]">
+                              Manevi Tazminat Talebi (Kullanıcı Beyanı)
+                            </td>
+                            <td className="py-3 px-4 text-xs text-[#566070]">
+                              TBK m. 56 (Hâkimin takdir yetkisine tabidir; aktüeryal hesaba dahil değildir)
+                            </td>
+                            <td className="py-3 px-4 text-right font-medium text-[#566070] tabular-nums">
+                              {formatCurrencyTR(caseSummary.non_pecuniary_claim)}
+                            </td>
+                          </tr>
+                        )}
+                      <tr className="bg-[#F6F7F9] font-semibold text-[#1B2430]">
+                        <td className="py-3 px-4" colSpan={2}>
+                          Toplam Hesaplanan Net Maddi Tazminat
+                        </td>
+                        <td className="py-3 px-4 text-right text-[#1F3A5F] tabular-nums">
+                          {formatCurrencyTR(comp.net_total)}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                {methodComparison && Object.keys(methodComparison).length > 0 && (
+                  <div className="bg-[#F6F7F9] border border-[#D9DEE5] rounded-[4px] p-4 space-y-2 text-xs">
+                    <div className="font-semibold text-[#1B2430]">
+                      Yöntem Karşılaştırması (Net Maddi Tazminat)
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {Object.entries(methodComparison).map(([key, detail]) => (
+                        <div
+                          key={key}
+                          className="bg-[#FFFFFF] border border-[#D9DEE5] rounded-[4px] p-3 flex items-center justify-between gap-2"
+                        >
+                          <span className="text-[#566070]">
+                            <Term tip={TERMS[key] || ''}>{METHOD_COMPARISON_LABELS[key] || key}</Term>
+                          </span>
+                          <span className="font-semibold text-[#1B2430] tabular-nums">
+                            {formatCurrencyTR(detail?.net_total)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                </Collapsible>
+              )}
+
+              {costs && Object.keys(costs).length > 0 && (
+                <Collapsible title="Yargılama giderleri ve harçlar">
+                  <div className="overflow-x-auto border border-[#D9DEE5] rounded-[4px]">
+                    <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                      <thead>
+                        <tr className="bg-[#F6F7F9] border-b border-[#D9DEE5] text-[#1B2430]">
+                          <th className="py-2.5 px-4 font-semibold">Gider Kalemi</th>
+                          <th className="py-2.5 px-4 font-semibold">Dayanak</th>
+                          <th className="py-2.5 px-4 font-semibold text-right">Tutar</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#D9DEE5]">
+                        <tr>
+                          <td className="py-2.5 px-4 text-[#1B2430]">Başvurma Harcı</td>
+                          <td className="py-2.5 px-4 text-xs text-[#566070]">
+                            492 sayılı Harçlar Kanunu Tarifesi
+                          </td>
+                          <td className="py-2.5 px-4 text-right tabular-nums">
+                            {formatCurrencyTR(costs.basvurma_harci)}
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="py-2.5 px-4 text-[#1B2430]">Peşin Karar ve İlam Harcı</td>
+                          <td className="py-2.5 px-4 text-xs text-[#566070]">
+                            Nispi Harç Oranı (Binde 68,31'in 1/4'ü)
+                          </td>
+                          <td className="py-2.5 px-4 text-right tabular-nums">
+                            {formatCurrencyTR(costs.pesin_harc)}
+                          </td>
+                        </tr>
+                        <tr className="bg-[#F6F7F9] font-semibold">
+                          <td className="py-2.5 px-4 text-[#1B2430]" colSpan={2}>
+                            Toplam Başlangıç Harç Tutarı
+                          </td>
+                          <td className="py-2.5 px-4 text-right text-[#1B2430] tabular-nums">
+                            {formatCurrencyTR(costs.total_upfront_costs)}
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </Collapsible>
+              )}
+
+              {result.status !== 'kapsam_disi' && (
+                <Collapsible title="Emsal kararlar" defaultOpen>
+                  <PrecedentSection
+                    analysis={result?.precedent_analysis}
+                    notes={warningGroups.emsal}
+                    audit={warningGroups.denetim}
+                  />
+                </Collapsible>
+              )}
+
+              <Collapsible title="Girdi özeti">
                 <div className="bg-[#F6F7F9] border border-[#D9DEE5] rounded-[4px] p-4">
                   <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3 text-xs">
                     <div>
@@ -983,161 +1276,9 @@ export default function App() {
                     </div>
                   </dl>
                 </div>
-              </div>
+              </Collapsible>
 
-              {/* 3. Kalem Kalem Tutar Tablosu */}
-              <div className="space-y-2.5 print-block">
-                <h3 className="font-serif-heading text-base text-[#1B2430]">
-                  {warnings.length > 0
-                    ? '3. Kalem Kalem Tazminat Tablosu'
-                    : '2. Kalem Kalem Tazminat Tablosu'}
-                </h3>
-                <div className="overflow-x-auto border border-[#D9DEE5] rounded-[4px]">
-                  <table className="w-full text-left border-collapse text-xs sm:text-sm">
-                    <thead>
-                      <tr className="bg-[#F6F7F9] border-b border-[#D9DEE5] text-[#1B2430]">
-                        <th className="py-2.5 px-4 font-semibold">Zarar Kalemi</th>
-                        <th className="py-2.5 px-4 font-semibold">Hukuki / Aktüeryal Dayanak</th>
-                        <th className="py-2.5 px-4 font-semibold text-right">Hesaplanan Tutar</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#D9DEE5]">
-                      <tr>
-                        <td className="py-3 px-4 font-medium text-[#1B2430]">
-                          Sürekli İş Göremezlik (Kalıcı Maluliyet)
-                        </td>
-                        <td className="py-3 px-4 text-xs text-[#566070]">
-                          TBK m. 54/3 — {formatRuleVersion(comp.rule_version)}
-                        </td>
-                        <td className="py-3 px-4 text-right font-medium text-[#1B2430] tabular-nums">
-                          {formatCurrencyTR(comp.items?.permanent_disability?.amount)}
-                        </td>
-                      </tr>
-                      <tr>
-                        <td className="py-3 px-4 font-medium text-[#1B2430]">
-                          Geçici İş Göremezlik Tazminatı
-                        </td>
-                        <td className="py-3 px-4 text-xs text-[#566070]">
-                          TBK m. 54/2, Tedavi ve İyileşme Süresi Gelir Kaybı Esası
-                        </td>
-                        <td className="py-3 px-4 text-right font-medium text-[#1B2430] tabular-nums">
-                          {formatCurrencyTR(comp.items?.temporary_disability?.amount)}
-                        </td>
-                      </tr>
-                      {caseSummary.non_pecuniary_claim !== null &&
-                        caseSummary.non_pecuniary_claim !== undefined &&
-                        Number(caseSummary.non_pecuniary_claim) > 0 && (
-                          <tr>
-                            <td className="py-3 px-4 font-medium text-[#1B2430]">
-                              Manevi Tazminat Talebi (Kullanıcı Beyanı)
-                            </td>
-                            <td className="py-3 px-4 text-xs text-[#566070]">
-                              TBK m. 56 (Hâkimin takdir yetkisine tabidir; aktüeryal hesaba dahil değildir)
-                            </td>
-                            <td className="py-3 px-4 text-right font-medium text-[#566070] tabular-nums">
-                              {formatCurrencyTR(caseSummary.non_pecuniary_claim)}
-                            </td>
-                          </tr>
-                        )}
-                      <tr className="bg-[#F6F7F9] font-semibold text-[#1B2430]">
-                        <td className="py-3 px-4" colSpan={2}>
-                          Toplam Hesaplanan Net Maddi Tazminat
-                        </td>
-                        <td className="py-3 px-4 text-right text-[#1F3A5F] tabular-nums">
-                          {formatCurrencyTR(comp.net_total)}
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-
-                {methodComparison && Object.keys(methodComparison).length > 0 && (
-                  <div className="bg-[#F6F7F9] border border-[#D9DEE5] rounded-[4px] p-4 space-y-2 text-xs">
-                    <div className="font-semibold text-[#1B2430]">
-                      Yöntem Karşılaştırması (Net Maddi Tazminat)
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {Object.entries(methodComparison).map(([key, detail]) => (
-                        <div
-                          key={key}
-                          className="bg-[#FFFFFF] border border-[#D9DEE5] rounded-[4px] p-3 flex items-center justify-between gap-2"
-                        >
-                          <span className="text-[#566070]">
-                            {METHOD_COMPARISON_LABELS[key] || key}
-                          </span>
-                          <span className="font-semibold text-[#1B2430] tabular-nums">
-                            {formatCurrencyTR(detail?.net_total)}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* 4. Dava Masrafları */}
-              {costs && Object.keys(costs).length > 0 && (
-                <div className="space-y-2.5 print-block">
-                  <h3 className="font-serif-heading text-base text-[#1B2430]">
-                    {warnings.length > 0
-                      ? '4. Yargılama Giderleri ve Harçlar'
-                      : '3. Yargılama Giderleri ve Harçlar'}
-                  </h3>
-                  <div className="overflow-x-auto border border-[#D9DEE5] rounded-[4px]">
-                    <table className="w-full text-left border-collapse text-xs sm:text-sm">
-                      <thead>
-                        <tr className="bg-[#F6F7F9] border-b border-[#D9DEE5] text-[#1B2430]">
-                          <th className="py-2.5 px-4 font-semibold">Gider Kalemi</th>
-                          <th className="py-2.5 px-4 font-semibold">Dayanak</th>
-                          <th className="py-2.5 px-4 font-semibold text-right">Tutar</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#D9DEE5]">
-                        <tr>
-                          <td className="py-2.5 px-4 text-[#1B2430]">Başvurma Harcı</td>
-                          <td className="py-2.5 px-4 text-xs text-[#566070]">
-                            492 sayılı Harçlar Kanunu Tarifesi
-                          </td>
-                          <td className="py-2.5 px-4 text-right tabular-nums">
-                            {formatCurrencyTR(costs.basvurma_harci)}
-                          </td>
-                        </tr>
-                        <tr>
-                          <td className="py-2.5 px-4 text-[#1B2430]">Peşin Karar ve İlam Harcı</td>
-                          <td className="py-2.5 px-4 text-xs text-[#566070]">
-                            Nispi Harç Oranı (Binde 68,31'in 1/4'ü)
-                          </td>
-                          <td className="py-2.5 px-4 text-right tabular-nums">
-                            {formatCurrencyTR(costs.pesin_harc)}
-                          </td>
-                        </tr>
-                        <tr className="bg-[#F6F7F9] font-semibold">
-                          <td className="py-2.5 px-4 text-[#1B2430]" colSpan={2}>
-                            Toplam Başlangıç Harç Tutarı
-                          </td>
-                          <td className="py-2.5 px-4 text-right text-[#1B2430] tabular-nums">
-                            {formatCurrencyTR(costs.total_upfront_costs)}
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-
-              {/* 5. Emsal Kararlar */}
-              <PrecedentSection
-                analysis={result?.precedent_analysis}
-                title={warnings.length > 0 ? '5. Emsal Kararlar' : '4. Emsal Kararlar'}
-              />
-
-              {/* 6. Hesabın Dayanakları ve Yasal Uyarı */}
-              <div className="space-y-2.5 print-block">
-                <h3 className="font-serif-heading text-base text-[#1B2430]">
-                  {warnings.length > 0
-                    ? '6. Hesabın Dayanakları ve Hukuki Çerçeve'
-                    : '5. Hesabın Dayanakları ve Hukuki Çerçeve'}
-                </h3>
+              <Collapsible title="Hesabın dayanakları ve bilgilendirme">
                 <div className="bg-[#F6F7F9] border border-[#D9DEE5] rounded-[4px] p-4 text-xs text-[#566070] leading-relaxed space-y-2">
                   <p>
                     <strong className="text-[#1B2430] font-medium">
@@ -1169,7 +1310,7 @@ export default function App() {
                     belirlenir.
                   </p>
                 </div>
-              </div>
+              </Collapsible>
             </section>
           )}
         </main>

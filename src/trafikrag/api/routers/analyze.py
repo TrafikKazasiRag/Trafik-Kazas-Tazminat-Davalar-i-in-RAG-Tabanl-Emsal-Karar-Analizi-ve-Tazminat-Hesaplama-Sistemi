@@ -18,6 +18,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from pydantic_core import to_jsonable_python
 
+from trafikrag.api.presentation import group_warnings
 from trafikrag.calculation.engine import CalculationEngine, deduplicate_warnings
 from trafikrag.calculation.parameters import to_decimal
 from trafikrag.domain.analysis import AnalysisResult, CaseInput
@@ -251,6 +252,7 @@ def _response(
             "warnings": warnings,
             "errors": errors,
         },
+        "warning_groups": group_warnings(warnings),
         "precedent_analysis": precedents,
         "precedent_citations": precedents["citations"] if precedents else [],
     }
