@@ -18,6 +18,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from pydantic_core import to_jsonable_python
 
+from trafikrag.api.checks import input_checks
 from trafikrag.api.presentation import group_warnings
 from trafikrag.calculation.engine import CalculationEngine, deduplicate_warnings
 from trafikrag.calculation.parameters import to_decimal
@@ -216,6 +217,13 @@ def _response(
     errors = list(comp.get("errors") or [])
     if request.age is None and case_input.case_type != "olum" and "Kaza anındaki yaş girilmedi." not in warnings:
         warnings.append("Kaza anındaki yaş girilmedi.")
+    if case_input.case_type != "olum":
+        # girdi kontrolleri listenin başına: kullanıcının önce bunları görmesi gerekir
+        warnings[:0] = input_checks(
+            victim_role=request.victim_role, age=case_input.age, monthly_income=case_input.monthly_income,
+            income_basis=case_input.income_basis, narrative=case_input.narrative,
+            plaintiff_fault=case_input.plaintiff_fault,
+        )
 
     has_errors = len(errors) > 0
     precedents = present_precedents(result.risk, result.citations, headers) if result.risk.get("retrieval") else None

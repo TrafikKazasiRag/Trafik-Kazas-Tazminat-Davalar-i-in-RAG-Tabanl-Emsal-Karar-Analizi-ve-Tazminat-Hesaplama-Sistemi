@@ -47,6 +47,18 @@ _REWRITES: list[tuple[re.Pattern, str | Callable[[re.Match], str]]] = [
      "Bakıcı süresi ya da ömür boyu bakıcı ihtiyacı belirtilmediği için bakıcı gideri hesaplanmadı."),
 ]
 
+def _tl(raw: str) -> str:
+    return f"{float(raw):,.0f}".replace(",", ".") + " TL"
+
+
+_REWRITES.append((
+    re.compile(r"^Hesaplanan net tazminat \(([\d.]+) TL\) sigorta teminat limitini \(([\d.]+) TL\) aşmaktadır; "
+               r"aşan ([\d.]+) TL kısım"),
+    lambda m: (f"Hesaplanan tutar ({_tl(m.group(1))}) zorunlu trafik sigortasının kişi başı teminat limitini "
+               f"({_tl(m.group(2))}) aşıyor. Sigorta şirketinden en fazla limit kadar istenebilir; aşan "
+               f"{_tl(m.group(3))} için araç işleteni ve sürücü sorumludur."),
+))
+
 _EMSAL_EXACT = {
     NOT_A_PREDICTION_WARNING, SELECTION_BIAS_WARNING, GEVSETME_UYARI, GEVSETME_DAGILIM_UYARI, OZET_HATA_UYARI,
 }

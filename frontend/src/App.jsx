@@ -1088,15 +1088,27 @@ export default function App() {
                     )}
                     {costs?.total_upfront_costs !== undefined && (
                       <div>
-                        <div className="text-xs text-[#566070]">Dava açılırken ödenecek harç</div>
+                        <div className="text-xs text-[#566070]">Dava açılırken ödenecek tahmini masraf</div>
                         <div className="text-base font-medium text-[#1B2430] tabular-nums mt-0.5">
                           {formatCurrencyTR(costs.total_upfront_costs)}
                         </div>
-                        <div className="text-[11px] text-[#566070] mt-0.5">Başvurma ve peşin harç</div>
+                        <div className="text-[11px] text-[#566070] mt-0.5">
+                          Başvurma harcı, peşin harç ve tahmini bilirkişi ücreti. Peşin harç, dava değeri olarak
+                          hesaplanan tutarın tamamı alınarak bulundu.
+                        </div>
                       </div>
                     )}
                   </div>
                   <div className="text-xs text-[#1B2430] leading-relaxed border-t border-[#D9DEE5] pt-3 space-y-1">
+                    {Number(comp.excess_over_limit) > 0 && (
+                      <p>
+                        Zorunlu trafik sigortasının kişi başı teminat limiti {formatCurrencyTR(comp.policy_limit)}.
+                        Sigorta şirketinden istenebilecek en yüksek tutar{' '}
+                        <span className="tabular-nums">{formatCurrencyTR(comp.insurer_payable)}</span>; aşan{' '}
+                        <span className="tabular-nums">{formatCurrencyTR(comp.excess_over_limit)}</span> için araç
+                        işleteni ve sürücü sorumludur.
+                      </p>
+                    )}
                     {precedentLine && <p>{precedentLine}</p>}
                     {warningGroups.hesap.length > 0 && (
                       <p className="text-[#566070]">
@@ -1236,9 +1248,20 @@ export default function App() {
                             {formatCurrencyTR(costs.pesin_harc)}
                           </td>
                         </tr>
+                        {costs.bilirkisi_ucreti !== undefined && (
+                          <tr>
+                            <td className="py-2.5 px-4 text-[#1B2430]">Bilirkişi Ücreti (tahmini)</td>
+                            <td className="py-2.5 px-4 text-xs text-[#566070]">
+                              Kesin tutarı mahkeme belirler
+                            </td>
+                            <td className="py-2.5 px-4 text-right tabular-nums">
+                              {formatCurrencyTR(costs.bilirkisi_ucreti)}
+                            </td>
+                          </tr>
+                        )}
                         <tr className="bg-[#F6F7F9] font-semibold">
                           <td className="py-2.5 px-4 text-[#1B2430]" colSpan={2}>
-                            Toplam Başlangıç Harç Tutarı
+                            Dava Açılırken Ödenecek Toplam
                           </td>
                           <td className="py-2.5 px-4 text-right text-[#1B2430] tabular-nums">
                             {formatCurrencyTR(costs.total_upfront_costs)}
