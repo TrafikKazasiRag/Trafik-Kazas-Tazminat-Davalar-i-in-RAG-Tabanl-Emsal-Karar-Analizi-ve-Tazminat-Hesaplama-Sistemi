@@ -30,6 +30,13 @@ def test_insufficient_precedents_returns_yetersiz_emsal():
     stats = compute_outcome_stats(_facts(kabul=5), min_samples=10)
     assert stats["status"] == "yetersiz_emsal"
     assert stats["probabilities"] is None
+    # oran gösterilmediği için "Bu oranlar ..." uyarıları eklenmez
+    assert not any("oran" in w.lower() for w in stats["warnings"])
+
+
+def test_ok_distribution_carries_not_a_prediction_warning():
+    stats = compute_outcome_stats(_facts(kabul=5, ret=5), min_samples=10)
+    assert stats["status"] == "ok"
     assert any("tahmin veya kazanma olasılığı değildir" in w for w in stats["warnings"])
 
 

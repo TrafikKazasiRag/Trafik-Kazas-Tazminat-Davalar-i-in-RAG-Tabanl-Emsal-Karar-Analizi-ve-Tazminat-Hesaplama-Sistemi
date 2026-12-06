@@ -76,9 +76,9 @@ def compute_outcome_stats(
     valid_outcomes = [f.outcome for f in pool if f.outcome in categories]
     excluded = len(facts_list) - len(valid_outcomes)  # başka düzey, belirsiz ve diğer etiketler
     n = len(valid_outcomes)
-    warnings = [NOT_A_PREDICTION_WARNING, SELECTION_BIAS_WARNING]
-    if excluded:
-        warnings.append(f"Sonucu belirsiz veya bu düzeye ait olmayan {excluded} karar sayılmadı.")
+    excluded_note = (
+        [f"Sonucu belirsiz veya bu düzeye ait olmayan {excluded} karar sayılmadı."] if excluded else []
+    )
 
     if n < min_samples:
         return {
@@ -89,11 +89,14 @@ def compute_outcome_stats(
             "min_samples_required": min_samples,
             "message": f"Yetersiz emsal ({n} < {min_samples}); sonuç dağılımı gösterilmez.",
             "probabilities": None,
+            # oran gösterilmediği için oranlara dair uyarılar (tahmin değildir, seçim yanlılığı) eklenmez
             "warnings": [
                 f"Emsal sayısı eşik değerin ({min_samples}) altında olduğundan dağılım hesaplanmadı",
-                *warnings,
+                *excluded_note,
             ],
         }
+
+    warnings = [NOT_A_PREDICTION_WARNING, SELECTION_BIAS_WARNING, *excluded_note]
 
     counts = {cat: 0 for cat in categories}
     for outcome in valid_outcomes:

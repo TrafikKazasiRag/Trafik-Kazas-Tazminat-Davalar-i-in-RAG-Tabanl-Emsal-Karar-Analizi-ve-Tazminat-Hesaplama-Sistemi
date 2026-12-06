@@ -7,7 +7,13 @@ import pytest
 from trafikrag.domain.analysis import CaseInput
 from trafikrag.domain.decision import Chunk, ScoredChunk
 from trafikrag.domain.facts import ExtractedFacts
-from trafikrag.services.analyze import GEVSETME_UYARI, KAPSAM_DISI_UYARI, analyze, build_query_text
+from trafikrag.services.analyze import (
+    GEVSETME_DAGILIM_UYARI,
+    GEVSETME_UYARI,
+    KAPSAM_DISI_UYARI,
+    analyze,
+    build_query_text,
+)
 
 
 def _chunk(i: int, topics=("yaralanma",)) -> Chunk:
@@ -91,9 +97,10 @@ def test_normal_path_has_calculation_precedents_distribution_and_citations():
 def test_death_case_is_out_of_scope_without_calculation_or_search():
     retriever = FakeRetriever([_chunk(0)])
     llm = FakeLLM({"statements": []})
-    result = analyze(_case(case_type="olum"), retriever=retriever, llm=llm)
+    # maluliyet ve gelir girilmemiş: hesap uyarıları kapsam dışı sonuca taşınmamalı
+    result = analyze(_case(case_type="olum", disability_rate=None, monthly_income=None), retriever=retriever, llm=llm)
     assert result.compensation == {"status": "kapsam_disi"}
-    assert KAPSAM_DISI_UYARI in result.warnings
+    assert result.warnings == [KAPSAM_DISI_UYARI]
     assert retriever.calls == [] and llm.calls == 0
 
 
@@ -102,8 +109,22 @@ def test_insufficient_precedents_return_calculation_without_distribution():
     result = analyze(_case(), retriever=retriever, facts=_facts(6), min_decisions=5)
     assert result.risk["status"] == "yetersiz_emsal"
     assert result.risk["outcome_distribution"]["probabilities"] is None
+    assert not any("Bu oranlar" in w for w in result.warnings)
     assert retriever.calls == [{"topics": ["yaralanma"]}]  # başka kümeden doldurma yok
     assert result.compensation.get("net_total") is not None
+
+
+def test_no_distribution_from_relaxed_results_even_with_enough_samples():
+    # dar kümede 1 karar, gevşetilince 12 karar (11'i başka dava türü) ve hepsinin sonucu var
+    chunks = [_chunk(0)] + [_chunk(i, topics=("diger",)) for i in range(1, 12)]
+    levels = {f"karar_{i}": "ilk_derece" for i in range(12)}
+    result = analyze(_case(), retriever=FakeRetriever(chunks), facts=_facts(12), court_levels=levels,
+                     min_decisions=5, min_samples=10)
+    assert result.risk["retrieval"]["relaxed"] is True
+    assert result.risk["status"] == "konu_gevsetildi"
+    assert result.risk["outcome_distribution"]["probabilities"] is None
+    assert GEVSETME_DAGILIM_UYARI in result.warnings
+    assert len(result.risk["precedent_facts"]) == 12  # emsaller yine listelenir, yalnızca dağılım kapalı
 
 
 def test_topic_filter_is_relaxed_only_when_too_few_decisions():

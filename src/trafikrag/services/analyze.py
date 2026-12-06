@@ -31,6 +31,9 @@ DEFAULT_CASE_TYPE = "yaralanma"
 DEFAULT_MIN_DECISIONS = 5
 KAPSAM_DISI_UYARI = "Ölümlü kazalar (destekten yoksun kalma) bu sürümde kapsam dışıdır"
 GEVSETME_UYARI = "Seçilen dava türünde yeterli emsal bulunamadı; konu filtresi kaldırılarak arandı"
+GEVSETME_DAGILIM_UYARI = (
+    "Konu filtresi gevşetildiği için emsaller farklı dava türlerinden gelebilir; sonuç dağılımı gösterilmez"
+)
 EMSAL_ALANLARI = ("plaintiff_fault", "defendant_fault", "disability_rate", "injury_type", "awarded_items", "outcome")
 
 
@@ -82,21 +85,27 @@ def analyze(
         yalnızca hesap yapılır.
     facts: karar kimliği -> ExtractedFacts (extract_batch çıktısı). Emsal bilgileri ve sonuç dağılımı için.
     court_levels: karar kimliği -> "ilk_derece" | "istinaf". Sonuç dağılımı yalnızca ilk derece kararlarından.
+        Verilmezse düzey yalnızca sonuç etiketinden ayrılır; API bağlanırken mutlaka geçilmeli.
+    min_samples: dağılım için gereken en az ilk derece karar sayısı. Retriever parça (chunk) döndürür ve
+        birden fazla parça aynı karardan gelebilir; dağılımın pratikte hesaplanabilmesi için retriever'ın
+        top_k / top_n değeri min_samples'tan belirgin biçimde büyük kurulmalı (ör. 50). Varsayılan Retriever
+        ayarı (top_k=8) ile dağılım hep "yetersiz_emsal" kalır.
     """
+    # Kapsam dışı: hesap, arama ve LLM yok; hesapla ilgili girdi uyarıları da anlamsız olduğundan eklenmez
+    if case.case_type == "olum":
+        return AnalysisResult(
+            summary="Ölümlü trafik kazaları (destekten yoksun kalma tazminatı) bu sürümde kapsam dışıdır.",
+            compensation={"status": "kapsam_disi"},
+            risk={"status": "kapsam_disi"},
+            warnings=[KAPSAM_DISI_UYARI],
+        )
+
     errors, validation_warnings = validate_case(case)
     if errors:
         return AnalysisResult(
             summary="Girdi doğrulama hatası nedeniyle analiz yapılamadı.",
             compensation={"label": "tahmini hesap", "errors": errors},
             warnings=list(validation_warnings),
-        )
-
-    if case.case_type == "olum":
-        return AnalysisResult(
-            summary="Ölümlü trafik kazaları (destekten yoksun kalma tazminatı) bu sürümde kapsam dışıdır.",
-            compensation={"status": "kapsam_disi"},
-            risk={"status": "kapsam_disi"},
-            warnings=deduplicate_warnings([KAPSAM_DISI_UYARI, *validation_warnings]),
         )
 
     # 1. Hesap: emsalden bağımsız, tüm tutarlar Decimal
@@ -122,12 +131,26 @@ def analyze(
         warnings.append(GEVSETME_UYARI)
     decision_ids = _decision_ids(relaxed.results)
 
-    # 3. Emsal bilgileri ve ilk derece sonuç dağılımı (yetersizse gösterilmez, başka kümeden doldurulmaz)
+    # 3. Emsal bilgileri ve ilk derece sonuç dağılımı. Dağılım yalnızca seçilen dava türünün kümesinden
+    #    hesaplanır: konu filtresi gevşetildiyse (başka dava türlerinden kararlar karışmış olabilir) ya da
+    #    emsal yetersizse gösterilmez; başka kümeden doldurulmaz.
     facts = facts or {}
-    matched = [facts[d] for d in decision_ids if d in facts]
-    distribution = compute_outcome_stats(
-        matched, min_samples=min_samples, level="ilk_derece", court_levels=court_levels
-    )
+    if relaxed.relaxed:
+        distribution = {
+            "status": "konu_gevsetildi",
+            "level": "ilk_derece",
+            "sample_size": 0,
+            "excluded": 0,
+            "min_samples_required": min_samples,
+            "message": GEVSETME_DAGILIM_UYARI,
+            "probabilities": None,
+            "warnings": [GEVSETME_DAGILIM_UYARI],
+        }
+    else:
+        matched = [facts[d] for d in decision_ids if d in facts]
+        distribution = compute_outcome_stats(
+            matched, min_samples=min_samples, level="ilk_derece", court_levels=court_levels
+        )
     warnings.extend(distribution["warnings"])
     risk = {
         "status": distribution["status"],
