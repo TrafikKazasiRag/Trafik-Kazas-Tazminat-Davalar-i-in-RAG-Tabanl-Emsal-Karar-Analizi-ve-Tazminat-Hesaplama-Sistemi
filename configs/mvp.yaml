@@ -1,0 +1,24 @@
+# MVP: Postgres (pgvector + tam metin) üzerinde hibrit arama, gömme ve özet yerel Ollama ile.
+# Reranker yok (bge_reranker için FlagEmbedding/torch gerekir). top_k büyük tutulur: sonuç dağılımı
+# için en az 10 ilk derece kararı gerekir ve bir karar birden fazla parça döndürebilir.
+chunker:      {type: by_section, max_tokens: 400}
+embedder:     {type: ollama, model: bge-m3, dim: 1024}
+vector_store: {type: pgvector}
+lexical:      {type: pg_fts}
+retrieval:    {mode: hybrid, fusion: rrf, top_k: 60}
+llm:          {type: local, model: "qwen3:8b"}
+
+analysis:
+  min_decisions: 5        # konu filtresi gevşetilmeden önce dar kümede istenen en az karar
+  min_samples: 10         # sonuç dağılımı için en az ilk derece kararı
+  summary_chunks: 6       # LLM özetine giden en iyi parça sayısı
+
+ingestion:
+  steps:
+    - clean
+    - dedupe
+    - topic_filter
+    - split
+    - index
+  raw_dir: "data/txt_dosyalar"
+  interim_dir: "data/interim"

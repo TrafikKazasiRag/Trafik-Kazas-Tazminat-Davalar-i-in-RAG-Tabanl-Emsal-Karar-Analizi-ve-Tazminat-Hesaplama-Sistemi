@@ -88,6 +88,8 @@ def test_normal_path_has_calculation_precedents_distribution_and_citations():
     assert result.risk["precedent_facts"][0] == {
         "decision_id": "karar_0", "plaintiff_fault": 0.1, "outcome": "kismen_kabul",
         "evidence": {"plaintiff_fault": "Davacının kusuru %10"},
+        "excerpt": {"section": "gerekce",
+                    "text": "Davacının kusuru %10 olarak belirlenmiştir ve maluliyeti bulunmaktadır."},
     }
     assert [c.decision_id for c in result.citations] == ["karar_0"]
     assert "[1]" in result.summary
@@ -161,3 +163,18 @@ def test_invalid_input_stops_before_calculation():
 ])
 def test_query_text(narrative, expected):
     assert build_query_text(_case(narrative=narrative, accident_type="yaya_carpmasi")) == expected
+
+
+def test_best_excerpts_takes_top_chunk_per_decision_and_trims():
+    from trafikrag.services.analyze import best_excerpts
+
+    long_text = "kelime " * 200
+    results = [
+        ScoredChunk(Chunk("a1", "karar_a", "gerekce", "  ilk   parça\n metni "), 0.9),
+        ScoredChunk(Chunk("b1", "karar_b", "hukum", long_text), 0.8),
+        ScoredChunk(Chunk("a2", "karar_a", "olay", "ikinci parça"), 0.7),
+    ]
+    out = best_excerpts(results, max_chars=50)
+    assert out["karar_a"] == {"section": "gerekce", "text": "ilk parça metni"}
+    assert out["karar_b"]["section"] == "hukum"
+    assert out["karar_b"]["text"].endswith(" …") and len(out["karar_b"]["text"]) <= 52

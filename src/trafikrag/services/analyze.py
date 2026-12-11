@@ -15,8 +15,9 @@ düzeye ayrılmış outcome_stats ile yeniden kuruldu.
 """
 from __future__ import annotations
 
+import time
 from dataclasses import asdict
-from typing import Any
+from typing import Any, Callable
 
 from trafikrag.calculation.engine import CalculationEngine, deduplicate_warnings
 from trafikrag.domain.analysis import AnalysisResult, CaseInput, validate_case
@@ -29,6 +30,8 @@ from trafikrag.risk.outcome_stats import DEFAULT_MIN_SAMPLES, compute_outcome_st
 
 DEFAULT_CASE_TYPE = "yaralanma"
 DEFAULT_MIN_DECISIONS = 5
+DEFAULT_SUMMARY_CHUNKS = 6
+OZET_HATA_UYARI = "Kaynaklı özet üretilemedi (dil modeline ulaşılamadı)"
 KAPSAM_DISI_UYARI = "Ölümlü kazalar (destekten yoksun kalma) bu sürümde kapsam dışıdır"
 GEVSETME_UYARI = "Seçilen dava türünde yeterli emsal bulunamadı; konu filtresi kaldırılarak arandı"
 GEVSETME_DAGILIM_UYARI = (
@@ -55,8 +58,36 @@ def _decision_ids(results: list[ScoredChunk]) -> list[str]:
     return list(dict.fromkeys(r.chunk.decision_id for r in results))
 
 
-def precedent_facts(decision_ids: list[str], facts: dict[str, ExtractedFacts]) -> list[dict[str, Any]]:
-    """Bulunan emsallerin çıkarılmış bilgileri (dolu alanlar ve karar metninden dayanakları), sıralı."""
+EXCERPT_MAX_CHARS = 400
+
+
+def best_excerpts(results: list[ScoredChunk], max_chars: int = EXCERPT_MAX_CHARS) -> dict[str, dict[str, str]]:
+    """Her karar için aramada en üstte gelen parçadan kısa bir kesit: {"section", "text"}.
+
+    Metin kararın kendi parçasıdır; yalnızca uzunsa sözcük sınırında kısaltılır ("…" ile).
+    """
+    out: dict[str, dict[str, str]] = {}
+    for scored in results:
+        chunk = scored.chunk
+        if chunk.decision_id in out:
+            continue
+        text = " ".join(chunk.text.split())
+        if len(text) > max_chars:
+            cut = text[:max_chars].rsplit(" ", 1)[0]
+            text = cut.rstrip(",;:") + " …"
+        out[chunk.decision_id] = {"section": chunk.section_kind, "text": text}
+    return out
+
+
+def precedent_facts(
+    decision_ids: list[str],
+    facts: dict[str, ExtractedFacts],
+    excerpts: dict[str, dict[str, str]] | None = None,
+) -> list[dict[str, Any]]:
+    """Bulunan emsallerin çıkarılmış bilgileri (dolu alanlar ve karar metninden dayanakları), sıralı.
+
+    excerpts verilirse her satıra o karardan aramayla eşleşen en iyi parçanın kesiti eklenir.
+    """
     rows = []
     for decision_id in decision_ids:
         found = facts.get(decision_id)
@@ -64,7 +95,10 @@ def precedent_facts(decision_ids: list[str], facts: dict[str, ExtractedFacts]) -
             continue
         data = asdict(found)
         values = {k: data[k] for k in EMSAL_ALANLARI if data.get(k) not in (None, {}, "")}
-        rows.append({"decision_id": decision_id, **values, "evidence": data.get("evidence") or {}})
+        row = {"decision_id": decision_id, **values, "evidence": data.get("evidence") or {}}
+        if excerpts and decision_id in excerpts:
+            row["excerpt"] = excerpts[decision_id]
+        rows.append(row)
     return rows
 
 
@@ -78,6 +112,9 @@ def analyze(
     engine: CalculationEngine | None = None,
     min_decisions: int = DEFAULT_MIN_DECISIONS,
     min_samples: int = DEFAULT_MIN_SAMPLES,
+    summary_chunks: int = DEFAULT_SUMMARY_CHUNKS,
+    think: bool = False,
+    progress: Callable[[dict], None] | None = None,
 ) -> AnalysisResult:
     """Formdan sonuca tek giriş noktası.
 
@@ -90,7 +127,24 @@ def analyze(
         birden fazla parça aynı karardan gelebilir; dağılımın pratikte hesaplanabilmesi için retriever'ın
         top_k / top_n değeri min_samples'tan belirgin biçimde büyük kurulmalı (ör. 50). Varsayılan Retriever
         ayarı (top_k=8) ile dağılım hep "yetersiz_emsal" kalır.
+    summary_chunks: LLM özetine giden en iyi parça sayısı (geniş aday kümesinin tamamı gönderilmez).
+
+    LLM özeti risk["summary"] alanında ayrıca, AnalysisResult.summary içinde hesap özetinin ardından döner.
+    think: LLM'in düşünme (CoT) metnini de üret (doğrulanmaz, yalnızca ilerleme olaylarında akar).
+    progress: aşama olayları için geri çağırma; {"type": "stage", "key", "status": "start" | "done",
+        "seconds", ...} ve özet sırasında LLM akış olayları ({"type": "prompt" | "thinking" | "content" | "done"}).
     """
+    notify = progress or (lambda event: None)
+    clock: dict[str, float] = {}
+
+    def start(key: str, **extra: Any) -> None:
+        clock[key] = time.perf_counter()
+        notify({"type": "stage", "key": key, "status": "start", **extra})
+
+    def done(key: str, **extra: Any) -> None:
+        notify({"type": "stage", "key": key, "status": "done",
+                "seconds": round(time.perf_counter() - clock.get(key, time.perf_counter()), 2), **extra})
+
     # Kapsam dışı: hesap, arama ve LLM yok; hesapla ilgili girdi uyarıları da anlamsız olduğundan eklenmez
     if case.case_type == "olum":
         return AnalysisResult(
@@ -109,8 +163,10 @@ def analyze(
         )
 
     # 1. Hesap: emsalden bağımsız, tüm tutarlar Decimal
+    start("hesap")
     calc = (engine or CalculationEngine()).calculate(case)
     warnings: list[str] = list(calc.warnings)
+    done("hesap")
 
     if retriever is None:
         return AnalysisResult(
@@ -124,9 +180,11 @@ def analyze(
     # 2. Konu filtreli retrieval; dar kümede yeterli karar yoksa yalnız konu filtresi gevşetilir
     case_type = case.case_type or DEFAULT_CASE_TYPE
     query = build_query_text(case)
+    start("arama")
     relaxed = RelaxingRetriever(retriever, min_decisions=min_decisions).retrieve(
         query, case_type_levels(case_type), case_type=case_type
     )
+    done("arama", decisions=relaxed.decisions, relaxed=relaxed.relaxed)
     if relaxed.relaxed:
         warnings.append(GEVSETME_UYARI)
     decision_ids = _decision_ids(relaxed.results)
@@ -135,6 +193,7 @@ def analyze(
     #    hesaplanır: konu filtresi gevşetildiyse (başka dava türlerinden kararlar karışmış olabilir) ya da
     #    emsal yetersizse gösterilmez; başka kümeden doldurulmaz.
     facts = facts or {}
+    start("dagilim")
     if relaxed.relaxed:
         distribution = {
             "status": "konu_gevsetildi",
@@ -160,16 +219,28 @@ def analyze(
             "filters": relaxed.filters,
         },
         "outcome_distribution": distribution,
-        "precedent_facts": precedent_facts(decision_ids, facts),
+        "precedent_facts": precedent_facts(decision_ids, facts, best_excerpts(relaxed.results)),
     }
+    done("dagilim", distribution_status=distribution["status"], sample_size=distribution["sample_size"])
 
-    # 4. LLM özeti: yalnızca karar metninden doğrulanan ifadeler kalır
+    # 4. LLM özeti: yalnızca karar metninden doğrulanan ifadeler kalır. Model hatası analizi durdurmaz.
     citations = []
     summary = calc.summary
+    risk["summary"] = ""
     if llm is not None and relaxed.results:
-        text, citations, gen_warnings = summarize(query, relaxed.results, llm, case_type=case_type)
+        start("ozet", chunks=min(summary_chunks, len(relaxed.results)), think=think)
+        llm_events = {"on_event": notify} if progress is not None else {}
+        try:
+            text, citations, gen_warnings = summarize(
+                query, relaxed.results[:summary_chunks], llm, case_type=case_type,
+                **({"think": True} if think else {}), **llm_events,
+            )
+        except Exception:  # ağ, zaman aşımı, model yok
+            text, citations, gen_warnings = "", [], [OZET_HATA_UYARI]
         warnings.extend(gen_warnings)
+        done("ozet", statements=len(citations))
         if text:
+            risk["summary"] = text
             summary = f"{calc.summary}\n\n{text}"
 
     return AnalysisResult(
