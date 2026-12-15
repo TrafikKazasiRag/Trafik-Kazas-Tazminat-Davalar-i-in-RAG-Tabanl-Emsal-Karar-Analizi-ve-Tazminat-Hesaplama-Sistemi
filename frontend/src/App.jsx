@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import AnalysisProgress from './AnalysisProgress';
+import DecisionText from './DecisionText';
 import { applyEvent, initialProgress, streamAnalysis } from './progressModel';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000';
@@ -198,6 +199,11 @@ function PrecedentFacts({ item }) {
           </blockquote>
         </div>
       )}
+      <DecisionText
+        apiBaseUrl={API_BASE_URL}
+        decisionId={item.decision_id}
+        quotes={[item.excerpt?.text, ...Object.values(item.evidence || {})]}
+      />
     </div>
   );
 }

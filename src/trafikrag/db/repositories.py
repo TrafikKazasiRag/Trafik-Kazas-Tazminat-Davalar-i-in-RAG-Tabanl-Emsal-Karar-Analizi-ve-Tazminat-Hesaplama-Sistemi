@@ -150,8 +150,11 @@ class DecisionRepository:
         stmt = stmt.order_by(DecisionRecord.date.desc(), DecisionRecord.id).limit(limit).offset(offset)
         return list(self._session.scalars(stmt))
 
-    def count(self) -> int:
-        return int(self._session.scalar(select(func.count()).select_from(DecisionRecord)) or 0)
+    def count(self, *, court_level: str | None = None) -> int:
+        stmt = select(func.count()).select_from(DecisionRecord)
+        if court_level:
+            stmt = stmt.where(DecisionRecord.court_level == court_level)
+        return int(self._session.scalar(stmt) or 0)
 
     def headers(self, decision_ids: Sequence[str] | None = None) -> dict[str, dict]:
         """Karar kimliği -> künye (court, court_level, esas_no, karar_no, date, source_url).

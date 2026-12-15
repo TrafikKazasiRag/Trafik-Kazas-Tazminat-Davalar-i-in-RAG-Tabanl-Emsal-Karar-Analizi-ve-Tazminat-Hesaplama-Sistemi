@@ -88,6 +88,7 @@ def test_decision_repository_upsert_filter_and_domain_roundtrip(db_session):
     by_level = [r.id for r in repo.list(court_level="yargitay")]
     assert "it_repo_d1" in by_level
     assert "it_repo_d2" not in by_level
+    assert repo.count(court_level="yargitay") == len(by_level)
 
     domain = repo.to_domain(rec)
     assert domain.id == "it_repo_d1"
