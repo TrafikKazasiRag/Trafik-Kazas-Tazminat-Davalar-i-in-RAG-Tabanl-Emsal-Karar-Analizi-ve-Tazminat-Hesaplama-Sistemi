@@ -10,12 +10,12 @@ const PHASE_LABELS = {
 
 function StageIcon({ status }) {
   const base = 'inline-flex items-center justify-center w-4 h-4 rounded-full text-[10px] shrink-0';
-  if (status === 'done') return <span className={`${base} bg-[#1F3A5F] text-white`}>✓</span>;
-  if (status === 'error') return <span className={`${base} bg-[#C98A2E] text-white`}>!</span>;
+  if (status === 'done') return <span className={`${base} bg-[var(--accent-solid)] text-white`}>✓</span>;
+  if (status === 'error') return <span className={`${base} bg-[var(--warning-border)] text-white`}>!</span>;
   if (status === 'running') {
-    return <span className={`${base} border-2 border-[#1F3A5F] border-t-transparent animate-spin`} />;
+    return <span className={`${base} border-2 border-[var(--accent)] border-t-transparent animate-spin`} />;
   }
-  return <span className={`${base} border border-[#D9DEE5]`} />;
+  return <span className={`${base} border border-[var(--border-default)]`} />;
 }
 
 function useNow(active) {
@@ -44,28 +44,28 @@ export default function AnalysisProgress({ progress }) {
 
   return (
     <section
-      className="bg-[#F6F7F9] border border-[#D9DEE5] rounded-[4px] p-5 space-y-4 no-print"
+      className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[4px] p-5 space-y-4 no-print"
       aria-live="polite"
     >
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="font-serif-heading text-base text-[#1B2430]">
+        <h2 className="font-serif-heading text-base text-[var(--text-primary)]">
           {running ? 'Analiz yapılıyor' : 'Analiz tamamlandı'}
         </h2>
-        <span className="text-xs text-[#566070] tabular-nums">
+        <span className="text-xs text-[var(--text-secondary)] tabular-nums">
           Geçen süre {formatSeconds(elapsed)}
           {running && overall.remainingSec > 0 && <> · tahmini kalan ≈ {formatSeconds(overall.remainingSec)}</>}
         </span>
       </div>
 
       <div
-        className="h-2 w-full bg-[#E3E7ED] rounded-full overflow-hidden"
+        className="h-2 w-full bg-[var(--bg-progress-track)] rounded-full overflow-hidden"
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(overall.fraction * 100)}
       >
         <div
-          className="h-full bg-[#1F3A5F] transition-[width] duration-500"
+          className="h-full bg-[var(--accent-solid)] transition-[width] duration-500"
           style={{ width: `${Math.round(overall.fraction * 100)}%` }}
         />
       </div>
@@ -76,22 +76,22 @@ export default function AnalysisProgress({ progress }) {
             <StageIcon status={stage.status} />
             <div className="flex-1">
               <div className="flex justify-between gap-3">
-                <span className={stage.status === 'pending' ? 'text-[#8A93A0]' : 'text-[#1B2430]'}>
+                <span className={stage.status === 'pending' ? 'text-[var(--text-subtle)]' : 'text-[var(--text-primary)]'}>
                   {stage.label}
                 </span>
-                <span className="text-[#566070] tabular-nums">
+                <span className="text-[var(--text-secondary)] tabular-nums">
                   {stage.status === 'done' && stage.seconds !== undefined && formatSeconds(stage.seconds)}
                   {stage.status === 'running' &&
                     stage.startedAt &&
                     formatSeconds((clock - stage.startedAt) / 1000)}
                 </span>
               </div>
-              {stage.status === 'error' && <p className="text-[#4A3500] mt-0.5">{stage.message}</p>}
+              {stage.status === 'error' && <p className="text-[var(--warning-text)] mt-0.5">{stage.message}</p>}
               {stage.key === 'arama' && stage.detail?.decisions !== undefined && (
-                <p className="text-[#566070] mt-0.5">{stage.detail.decisions} benzer karar bulundu.</p>
+                <p className="text-[var(--text-secondary)] mt-0.5">{stage.detail.decisions} benzer karar bulundu.</p>
               )}
               {stage.key === 'ozet' && stage.status === 'running' && llm && (
-                <p className="text-[#566070] mt-0.5">
+                <p className="text-[var(--text-secondary)] mt-0.5">
                   {PHASE_LABELS[overall.phase] || 'Hazırlanıyor'}
                   {llm.promptEstimate && !llm.firstTokenAt && <> (yaklaşık {llm.promptEstimate} token)</>}
                   {llm.firstTokenAt && (
@@ -109,17 +109,17 @@ export default function AnalysisProgress({ progress }) {
       </ol>
 
       {llm?.think && llm.thinking && (
-        <details open={running} className="bg-[#FFFFFF] border border-[#D9DEE5] rounded-[4px]">
-          <summary className="cursor-pointer px-3 py-2 text-xs font-medium text-[#1B2430]">
+        <details open={running} className="bg-[var(--bg-input)] border border-[var(--border-default)] rounded-[4px]">
+          <summary className="cursor-pointer px-3 py-2 text-xs font-medium text-[var(--text-primary)]">
             Modelin düşünme metni (ham çıktı)
           </summary>
-          <p className="px-3 text-[11px] text-[#8A5A00]">
+          <p className="px-3 text-[11px] text-[var(--dev-note-text)]">
             Geliştirici görünümü: bu metin doğrulanmaz, kararlarda olmayan çıkarımlar içerebilir ve çoğunlukla
             İngilizcedir. Sonuç ekranına yalnızca karar metniyle doğrulanan ifadeler girer.
           </p>
           <pre
             ref={thinkingRef}
-            className="px-3 pb-3 pt-1 max-h-60 overflow-auto whitespace-pre-wrap text-[11px] leading-relaxed text-[#566070] font-mono"
+            className="px-3 pb-3 pt-1 max-h-60 overflow-auto whitespace-pre-wrap text-[11px] leading-relaxed text-[var(--text-secondary)] font-mono"
           >
             {llm.thinking}
           </pre>
@@ -128,10 +128,10 @@ export default function AnalysisProgress({ progress }) {
 
       {running && drafts.length > 0 && (
         <div className="space-y-1.5">
-          <h3 className="text-xs font-medium text-[#1B2430]">Yazılan ifadeler (taslak, doğrulanıyor)</h3>
-          <ul className="space-y-1 text-xs text-[#566070]">
+          <h3 className="text-xs font-medium text-[var(--text-primary)]">Yazılan ifadeler (taslak, doğrulanıyor)</h3>
+          <ul className="space-y-1 text-xs text-[var(--text-secondary)]">
             {drafts.map((text, idx) => (
-              <li key={idx} className="border-l-2 border-[#D9DEE5] pl-2">
+              <li key={idx} className="border-l-2 border-[var(--border-default)] pl-2">
                 {text}
               </li>
             ))}
@@ -139,7 +139,7 @@ export default function AnalysisProgress({ progress }) {
         </div>
       )}
 
-      {progress.error && <p className="text-xs text-[#4A3500]">{progress.error}</p>}
+      {progress.error && <p className="text-xs text-[var(--warning-text)]">{progress.error}</p>}
     </section>
   );
 }

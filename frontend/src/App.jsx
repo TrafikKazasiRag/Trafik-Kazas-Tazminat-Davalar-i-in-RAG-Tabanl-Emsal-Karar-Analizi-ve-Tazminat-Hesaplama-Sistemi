@@ -1,6 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
+import { Moon, Sun } from 'lucide-react';
 import AnalysisProgress from './AnalysisProgress';
 import { applyEvent, initialProgress, streamAnalysis } from './progressModel';
+import { useTheme } from './useTheme';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000';
 
@@ -104,10 +106,10 @@ const TERMS = {
 function Term({ tip, children }) {
   return (
     <span className="inline-flex items-baseline gap-0.5">
-      <span className="underline decoration-dotted decoration-[#8A93A0] underline-offset-2 cursor-help" title={tip}>
+      <span className="underline decoration-dotted decoration-[var(--text-subtle)] underline-offset-2 cursor-help" title={tip}>
         {children}
       </span>
-      <span className="text-[10px] text-[#8A93A0] cursor-help" title={tip} aria-label={tip} role="img">
+      <span className="text-[10px] text-[var(--text-subtle)] cursor-help" title={tip} aria-label={tip} role="img">
         ⓘ
       </span>
     </span>
@@ -116,13 +118,13 @@ function Term({ tip, children }) {
 
 function Collapsible({ title, count, defaultOpen = false, children }) {
   return (
-    <details open={defaultOpen} className="group border border-[#D9DEE5] rounded-[4px] print-block">
-      <summary className="cursor-pointer select-none list-none flex items-center justify-between gap-3 px-4 py-3 bg-[#F6F7F9] rounded-[4px]">
-        <span className="font-serif-heading text-base text-[#1B2430]">
+    <details open={defaultOpen} className="group border border-[var(--border-default)] rounded-[4px] print-block">
+      <summary className="cursor-pointer select-none list-none flex items-center justify-between gap-3 px-4 py-3 bg-[var(--bg-surface)] rounded-[4px]">
+        <span className="font-serif-heading text-base text-[var(--text-primary)]">
           {title}
-          {count !== undefined && <span className="ml-2 text-xs font-sans text-[#566070]">({count})</span>}
+          {count !== undefined && <span className="ml-2 text-xs font-sans text-[var(--text-secondary)]">({count})</span>}
         </span>
-        <span className="text-xs text-[#566070] group-open:rotate-180 transition-transform" aria-hidden="true">
+        <span className="text-xs text-[var(--text-secondary)] group-open:rotate-180 transition-transform" aria-hidden="true">
           ▾
         </span>
       </summary>
@@ -176,12 +178,12 @@ function PrecedentFacts({ item }) {
   });
   return (
     <div className="space-y-2">
-      <ul className="space-y-1.5 text-xs text-[#1B2430]">
+      <ul className="space-y-1.5 text-xs text-[var(--text-primary)]">
         {rows.map(([label, value, quote], idx) => (
           <li key={idx}>
-            <span className="text-[#566070]">{label}:</span> <span className="font-medium">{value}</span>
+            <span className="text-[var(--text-secondary)]">{label}:</span> <span className="font-medium">{value}</span>
             {quote && (
-              <blockquote className="mt-0.5 border-l-2 border-[#D9DEE5] pl-2 text-[#566070] italic">
+              <blockquote className="mt-0.5 border-l-2 border-[var(--border-default)] pl-2 text-[var(--text-secondary)] italic">
                 “{quote}”
               </blockquote>
             )}
@@ -190,10 +192,10 @@ function PrecedentFacts({ item }) {
       </ul>
       {item.excerpt?.text && (
         <div className="text-xs">
-          <div className="text-[#566070]">
+          <div className="text-[var(--text-secondary)]">
             Olayınıza en çok benzeyen bölüm ({SECTION_LABELS[item.excerpt.section] || item.excerpt.section}):
           </div>
-          <blockquote className="mt-0.5 border-l-2 border-[#D9DEE5] pl-2 text-[#1B2430] leading-relaxed">
+          <blockquote className="mt-0.5 border-l-2 border-[var(--border-default)] pl-2 text-[var(--text-primary)] leading-relaxed">
             “{item.excerpt.text}”
           </blockquote>
         </div>
@@ -207,8 +209,8 @@ function PrecedentNotes({ notes, audit, kept }) {
   if (!(notes || []).length && !dropped) return null;
   return (
     <div className="space-y-1.5">
-      <h4 className="text-sm font-medium text-[#1B2430]">Bu bölümle ilgili notlar</h4>
-      <ul className="list-disc pl-5 space-y-1 text-xs text-[#566070] leading-relaxed">
+      <h4 className="text-sm font-medium text-[var(--text-primary)]">Bu bölümle ilgili notlar</h4>
+      <ul className="list-disc pl-5 space-y-1 text-xs text-[var(--text-secondary)] leading-relaxed">
         {(notes || []).map((n, idx) => (
           <li key={idx}>{n}</li>
         ))}
@@ -227,7 +229,7 @@ function PrecedentSection({ analysis, notes, audit }) {
   if (!analysis) {
     return (
       <div className="space-y-3">
-        <div className="bg-[#F6F7F9] border border-[#D9DEE5] rounded-[4px] p-4 text-xs text-[#566070]">
+        <div className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[4px] p-4 text-xs text-[var(--text-secondary)]">
           Emsal araması bu hesaplamada yapılamadı. Yalnızca girilen bilgilere dayalı hesap gösterilmektedir.
         </div>
         <PrecedentNotes notes={notes} audit={audit} kept={0} />
@@ -241,34 +243,34 @@ function PrecedentSection({ analysis, notes, audit }) {
   const appeals = all.filter(isAppeal);
   return (
     <div className="space-y-4">
-      <p className="text-xs text-[#566070] leading-relaxed">
+      <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
         Girilen olaya en çok benzeyen {analysis.retrieved_decisions} karar bulundu
         {analysis.relaxed ? ' (seçilen dava türünde yeterli karar olmadığı için konu filtresi kaldırıldı)' : ''}.
         Aşağıdaki bilgiler kararların kendi metinlerinden alınmıştır; tutar hesabına katılmaz.
       </p>
 
       {analysis.summary && (
-        <div className="bg-[#F6F7F9] border border-[#D9DEE5] rounded-[4px] p-4 space-y-3">
-          <h4 className="text-sm font-medium text-[#1B2430]">Benzer kararlarda neler tespit edildi</h4>
-          <p className="text-[11px] text-[#566070]">
+        <div className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[4px] p-4 space-y-3">
+          <h4 className="text-sm font-medium text-[var(--text-primary)]">Benzer kararlarda neler tespit edildi</h4>
+          <p className="text-[11px] text-[var(--text-secondary)]">
             Aşağıdaki cümleler sizin davanızla ilgili değil, benzer kararlarda mahkemenin tespit ettikleridir.
             Her cümlenin dayandığı karar ve kararın kendi metninden alıntı altında verilmiştir.
           </p>
           {(analysis.statements || []).length > 0 ? (
-            <ul className="space-y-1.5 text-xs text-[#1B2430] leading-relaxed">
+            <ul className="space-y-1.5 text-xs text-[var(--text-primary)] leading-relaxed">
               {analysis.statements.map((st) => (
                 <li key={st.number}>
-                  <span className="text-[#566070]">
+                  <span className="text-[var(--text-secondary)]">
                     Bir kararda ({st.court_short}{st.year ? `, ${st.year}` : ''}):
                   </span>{' '}
-                  {st.text} <span className="text-[#566070]">[{st.number}]</span>
+                  {st.text} <span className="text-[var(--text-secondary)]">[{st.number}]</span>
                 </li>
               ))}
             </ul>
           ) : (
-            <div className="text-xs text-[#1B2430] leading-relaxed whitespace-pre-line">{analysis.summary}</div>
+            <div className="text-xs text-[var(--text-primary)] leading-relaxed whitespace-pre-line">{analysis.summary}</div>
           )}
-          <ol className="space-y-1.5 text-xs text-[#566070]">
+          <ol className="space-y-1.5 text-xs text-[var(--text-secondary)]">
             {(analysis.citations || []).map((c) => (
               <li key={c.number}>
                 [{c.number}] {c.court} — {c.case_no} ({formatDateTR(c.date)}): “{c.quote}”
@@ -278,15 +280,15 @@ function PrecedentSection({ analysis, notes, audit }) {
         </div>
       )}
 
-      <div className="bg-[#F6F7F9] border border-[#D9DEE5] rounded-[4px] p-4 space-y-2">
-        <h4 className="text-sm font-medium text-[#1B2430]">
+      <div className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[4px] p-4 space-y-2">
+        <h4 className="text-sm font-medium text-[var(--text-primary)]">
           Benzer <Term tip={TERMS.ilk_derece}>ilk derece</Term> kararlarında sonuç dağılımı
         </h4>
         {dist && dist.status === 'ok' && dist.probabilities ? (
           <>
             <table className="w-full text-xs">
               <thead>
-                <tr className="text-[#566070] text-left">
+                <tr className="text-[var(--text-secondary)] text-left">
                   <th className="py-1 font-normal">Sonuç</th>
                   <th className="py-1 font-normal text-right">Karar</th>
                   <th className="py-1 font-normal text-right">Oran</th>
@@ -297,7 +299,7 @@ function PrecedentSection({ analysis, notes, audit }) {
               </thead>
               <tbody>
                 {Object.entries(dist.probabilities).map(([key, p]) => (
-                  <tr key={key} className="border-t border-[#D9DEE5]">
+                  <tr key={key} className="border-t border-[var(--border-default)]">
                     <td className="py-1.5">
                       {TERMS[key] ? <Term tip={TERMS[key]}>{OUTCOME_LABELS[key] || key}</Term> : OUTCOME_LABELS[key] || key}
                     </td>
@@ -310,27 +312,27 @@ function PrecedentSection({ analysis, notes, audit }) {
                 ))}
               </tbody>
             </table>
-            <p className="text-xs text-[#566070]">{outcomeSentence(dist)} Bu bir tahmin değildir.</p>
+            <p className="text-xs text-[var(--text-secondary)]">{outcomeSentence(dist)} Bu bir tahmin değildir.</p>
           </>
         ) : (
-          <p className="text-xs text-[#566070]">{dist?.message || 'Sonuç dağılımı gösterilmiyor.'}</p>
+          <p className="text-xs text-[var(--text-secondary)]">{dist?.message || 'Sonuç dağılımı gösterilmiyor.'}</p>
         )}
       </div>
 
       {precedents.length > 0 && (
         <div className="space-y-3">
-          <h4 className="text-sm font-medium text-[#1B2430]">
+          <h4 className="text-sm font-medium text-[var(--text-primary)]">
             En benzer <Term tip={TERMS.ilk_derece}>ilk derece</Term> kararları (
             {Math.min(precedents.length, PRECEDENT_LIST_LIMIT)} / {precedents.length})
           </h4>
           {precedents.slice(0, PRECEDENT_LIST_LIMIT).map((item) => (
             <div
               key={item.decision_id}
-              className="bg-[#FFFFFF] border border-[#D9DEE5] rounded-[4px] p-4 space-y-2"
+              className="bg-[var(--bg-input)] border border-[var(--border-default)] rounded-[4px] p-4 space-y-2"
             >
-              <div className="text-xs font-semibold text-[#1B2430]">
+              <div className="text-xs font-semibold text-[var(--text-primary)]">
                 {item.court} — {item.case_no} ({formatDateTR(item.date)})
-                <span className="ml-2 font-normal text-[#566070]">
+                <span className="ml-2 font-normal text-[var(--text-secondary)]">
                   <Term tip={item.court_level.startsWith('İstinaf') ? TERMS.istinaf : TERMS.ilk_derece}>
                     {item.court_level}
                   </Term>
@@ -343,18 +345,18 @@ function PrecedentSection({ analysis, notes, audit }) {
       )}
 
       {appeals.length > 0 && (
-        <details className="border border-[#D9DEE5] rounded-[4px]">
-          <summary className="cursor-pointer px-4 py-2.5 text-sm font-medium text-[#1B2430]">
+        <details className="border border-[var(--border-default)] rounded-[4px]">
+          <summary className="cursor-pointer px-4 py-2.5 text-sm font-medium text-[var(--text-primary)]">
             Benzer <Term tip={TERMS.istinaf}>istinaf</Term> kararları ({Math.min(appeals.length, ISTINAF_LIST_LIMIT)} /{' '}
             {appeals.length})
           </summary>
           <div className="px-4 pb-4 space-y-3">
-            <p className="text-xs text-[#566070]">
+            <p className="text-xs text-[var(--text-secondary)]">
               Bu kararlar ilk derece kararına yapılan itirazın sonucunu gösterir; sonuç dağılımına katılmaz.
             </p>
             {appeals.slice(0, ISTINAF_LIST_LIMIT).map((item) => (
-              <div key={item.decision_id} className="bg-[#FFFFFF] border border-[#D9DEE5] rounded-[4px] p-4 space-y-2">
-                <div className="text-xs font-semibold text-[#1B2430]">
+              <div key={item.decision_id} className="bg-[var(--bg-input)] border border-[var(--border-default)] rounded-[4px] p-4 space-y-2">
+                <div className="text-xs font-semibold text-[var(--text-primary)]">
                   {item.court} — {item.case_no} ({formatDateTR(item.date)})
                 </div>
                 <PrecedentFacts item={item} />
@@ -371,6 +373,7 @@ function PrecedentSection({ analysis, notes, audit }) {
 
 export default function App() {
   const [currentView, setCurrentView] = useState('landing'); // 'landing' | 'calculator'
+  const { isDark, toggleTheme } = useTheme();
 
   useEffect(() => {
     document.title = 'Trafik Kazası Tazminat Hesaplama';
@@ -499,48 +502,61 @@ export default function App() {
   const todayFormatted = new Date().toLocaleDateString('tr-TR');
 
   return (
-    <div className="min-h-screen bg-[#FFFFFF] text-[#1B2430] flex flex-col">
+    <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-primary)] flex flex-col transition-colors duration-200">
       {/* Üst Başlık Çubuğu */}
-      <header className="border-b border-[#D9DEE5] bg-[#FFFFFF] no-print">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
+      <header className="border-b border-[var(--border-default)] bg-[var(--bg-page)] no-print transition-colors duration-200">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
           <div>
             <button
               type="button"
               onClick={() => setCurrentView('landing')}
               className="text-left focus:outline-none cursor-pointer"
             >
-              <span className="font-serif-heading text-lg text-[#1B2430] tracking-tight block">
+              <span className="font-serif-heading text-lg text-[var(--text-primary)] tracking-tight block">
                 Trafik Kazası Bedensel Zarar Hesaplama
               </span>
-              <span className="text-xs text-[#566070]">
+              <span className="text-xs text-[var(--text-secondary)]">
                 TRH-2010 Yaşam Tablosu, ZMSS Genel Şartları ve Yargıtay Aktüerya Esasları
               </span>
             </button>
           </div>
-          {currentView === 'calculator' && (
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => setCurrentView('landing')}
-              className="text-xs font-medium text-[#1F3A5F] hover:underline px-3 py-1.5 border border-[#D9DEE5] rounded-[4px] bg-[#F6F7F9] cursor-pointer"
+              onClick={toggleTheme}
+              aria-label={isDark ? 'Aydınlık moda geç' : 'Karanlık moda geç'}
+              aria-pressed={isDark}
+              title={isDark ? 'Aydınlık moda geç' : 'Karanlık moda geç'}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] px-2.5 py-1.5 border border-[var(--border-default)] rounded-[4px] bg-[var(--bg-surface)] transition-colors cursor-pointer"
             >
-              Giriş Sayfasına Dön
+              {isDark ? <Sun className="w-3.5 h-3.5" aria-hidden="true" /> : <Moon className="w-3.5 h-3.5" aria-hidden="true" />}
+              <span className="hidden sm:inline">{isDark ? 'Aydınlık Mod' : 'Karanlık Mod'}</span>
             </button>
-          )}
+            {currentView === 'calculator' && (
+              <button
+                type="button"
+                onClick={() => setCurrentView('landing')}
+                className="text-xs font-medium text-[var(--accent)] hover:underline px-3 py-1.5 border border-[var(--border-default)] rounded-[4px] bg-[var(--bg-surface)] cursor-pointer"
+              >
+                Giriş Sayfasına Dön
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
       {/* Yazdırma / PDF Başlığı */}
-      <div className="hidden print:block border-b border-[#D9DEE5] pb-4 mb-6">
+      <div className="hidden print:block border-b border-[var(--border-default)] pb-4 mb-6">
         <div className="flex items-baseline justify-between">
           <div>
-            <h1 className="font-serif-heading text-xl text-[#1B2430]">
+            <h1 className="font-serif-heading text-xl text-[var(--text-primary)]">
               Hesaplama özeti (PDF)
             </h1>
-            <p className="text-xs text-[#566070] mt-1">
+            <p className="text-xs text-[var(--text-secondary)] mt-1">
               Trafik Kazası Bedensel Zarar Ön Hesaplama Dökümü
             </p>
           </div>
-          <div className="text-right text-xs text-[#566070] tabular-nums">
+          <div className="text-right text-xs text-[var(--text-secondary)] tabular-nums">
             <div>Düzenleme Tarihi: {todayFormatted}</div>
             <div>Dayanak: TRH-2010 / 6098 s. TBK / 2918 s. KTK</div>
           </div>
@@ -550,11 +566,11 @@ export default function App() {
       {/* EKRAN 1: AÇILIŞ SAYFASI */}
       {currentView === 'landing' && (
         <main className="flex-1 max-w-3xl mx-auto w-full px-4 sm:px-6 py-12 sm:py-16 space-y-12 no-print">
-          <section className="space-y-4 border-b border-[#D9DEE5] pb-10">
-            <h1 className="font-serif-heading text-2xl sm:text-3xl text-[#1B2430] leading-snug">
+          <section className="space-y-4 border-b border-[var(--border-default)] pb-10">
+            <h1 className="font-serif-heading text-2xl sm:text-3xl text-[var(--text-primary)] leading-snug">
               Trafik Kazası Bedensel Tazminat Ön Hesaplama Aracı
             </h1>
-            <p className="text-sm sm:text-base text-[#566070] leading-relaxed">
+            <p className="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
               Yaralanmalı trafik kazalarında maluliyet, geçici iş göremezlik ve yargılama gideri
               kalemlerini aktüeryal esaslara göre hesaplayan ön değerlendirme aracıdır.
             </p>
@@ -562,7 +578,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setCurrentView('calculator')}
-                className="inline-flex items-center justify-center px-5 py-2.5 text-sm font-medium text-[#FFFFFF] bg-[#1F3A5F] hover:bg-[#172C49] rounded-[4px] transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center px-5 py-2.5 text-sm font-medium text-[#FFFFFF] bg-[var(--accent-solid)] hover:bg-[var(--accent-solid-hover)] rounded-[4px] transition-colors cursor-pointer"
               >
                 Hesaplama Formuna Geç
               </button>
@@ -571,27 +587,27 @@ export default function App() {
 
           {/* 3 Adımlı Nasıl Çalışır */}
           <section className="space-y-4">
-            <h2 className="font-serif-heading text-lg text-[#1B2430]">Nasıl çalışır?</h2>
+            <h2 className="font-serif-heading text-lg text-[var(--text-primary)]">Nasıl çalışır?</h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="bg-[#F6F7F9] border border-[#D9DEE5] rounded-[4px] p-4 space-y-1.5">
-                <div className="text-xs font-semibold text-[#1F3A5F] tabular-nums">Adım 1</div>
-                <div className="text-sm font-semibold text-[#1B2430]">Olay ve Kişi Bilgileri</div>
-                <p className="text-xs text-[#566070] leading-relaxed">
+              <div className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[4px] p-4 space-y-1.5">
+                <div className="text-xs font-semibold text-[var(--accent)] tabular-nums">Adım 1</div>
+                <div className="text-sm font-semibold text-[var(--text-primary)]">Olay ve Kişi Bilgileri</div>
+                <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                   Kaza tarihi, mağdurun yaşı, cinsiyeti, gelir durumu ve kusur oranı forma girilir.
                 </p>
               </div>
-              <div className="bg-[#F6F7F9] border border-[#D9DEE5] rounded-[4px] p-4 space-y-1.5">
-                <div className="text-xs font-semibold text-[#1F3A5F] tabular-nums">Adım 2</div>
-                <div className="text-sm font-semibold text-[#1B2430]">Aktüeryal Hesaplama</div>
-                <p className="text-xs text-[#566070] leading-relaxed">
+              <div className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[4px] p-4 space-y-1.5">
+                <div className="text-xs font-semibold text-[var(--accent)] tabular-nums">Adım 2</div>
+                <div className="text-sm font-semibold text-[var(--text-primary)]">Aktüeryal Hesaplama</div>
+                <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                   TRH-2010 bakiye ömür tablosu, ZMSS Genel Şartları ve Yargıtay esaslarıyla zarar
                   kalemleri hesaplanır.
                 </p>
               </div>
-              <div className="bg-[#F6F7F9] border border-[#D9DEE5] rounded-[4px] p-4 space-y-1.5">
-                <div className="text-xs font-semibold text-[#1F3A5F] tabular-nums">Adım 3</div>
-                <div className="text-sm font-semibold text-[#1B2430]">Kalem Dökümü ve Özet</div>
-                <p className="text-xs text-[#566070] leading-relaxed">
+              <div className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[4px] p-4 space-y-1.5">
+                <div className="text-xs font-semibold text-[var(--accent)] tabular-nums">Adım 3</div>
+                <div className="text-sm font-semibold text-[var(--text-primary)]">Kalem Dökümü ve Özet</div>
+                <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                   Tazminat kalemleri, harç tutarları ve yasal dayanaklar tablo halinde görüntülenir.
                 </p>
               </div>
@@ -599,14 +615,14 @@ export default function App() {
           </section>
 
           {/* Kapsam ve Sınırlar */}
-          <section className="bg-[#F6F7F9] border border-[#D9DEE5] rounded-[4px] p-5 space-y-2.5">
-            <h2 className="font-serif-heading text-base text-[#1B2430]">Kapsam ve sınırlar</h2>
-            <ul className="list-disc pl-5 space-y-1.5 text-xs sm:text-sm text-[#566070] leading-relaxed">
+          <section className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[4px] p-5 space-y-2.5">
+            <h2 className="font-serif-heading text-base text-[var(--text-primary)]">Kapsam ve sınırlar</h2>
+            <ul className="list-disc pl-5 space-y-1.5 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
               <li>
-                Bu araç yalnızca <strong className="text-[#1B2430] font-medium">yaralanmalı (bedensel zarar)</strong> trafik kazaları için ön hesaplama yapar; <strong className="text-[#1B2430] font-medium">ölümlü kazalar ve destekten yoksun kalma tazminatı</strong> kapsam dışındadır.
+                Bu araç yalnızca <strong className="text-[var(--text-primary)] font-medium">yaralanmalı (bedensel zarar)</strong> trafik kazaları için ön hesaplama yapar; <strong className="text-[var(--text-primary)] font-medium">ölümlü kazalar ve destekten yoksun kalma tazminatı</strong> kapsam dışındadır.
               </li>
               <li>
-                Sistem <strong className="text-[#1B2430] font-medium">dava açma tavsiyesi veya kazanma olasılığı üretmez</strong>; sonuçlar resmi bilirkişi raporu yerine geçmez.
+                Sistem <strong className="text-[var(--text-primary)] font-medium">dava açma tavsiyesi veya kazanma olasılığı üretmez</strong>; sonuçlar resmi bilirkişi raporu yerine geçmez.
               </li>
               <li>
                 Boş bırakılan alanlar için sistem tarafından gizli varsayılan değer atanmaz; eksik
@@ -622,11 +638,11 @@ export default function App() {
         <main className="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 py-8 space-y-10 print-container">
           {/* FORM BÖLÜMÜ (4 Başlıklı Yapı) */}
           <section className="space-y-6 no-print">
-            <div className="border-b border-[#D9DEE5] pb-3">
-              <h1 className="font-serif-heading text-xl text-[#1B2430]">
+            <div className="border-b border-[var(--border-default)] pb-3">
+              <h1 className="font-serif-heading text-xl text-[var(--text-primary)]">
                 Hesaplama Parametreleri
               </h1>
-              <p className="text-xs text-[#566070] mt-1">
+              <p className="text-xs text-[var(--text-secondary)] mt-1">
                 Bilinen verileri ilgili alanlara giriniz. Boş bırakılan alanlar varsayılan değerle
                 doldurulmaz.
               </p>
@@ -634,19 +650,19 @@ export default function App() {
 
             <form onSubmit={handleSubmit} className="space-y-6">
               {/* Bölüm 1: Kaza */}
-              <fieldset className="bg-[#F6F7F9] border border-[#D9DEE5] rounded-[4px] p-5 space-y-4">
-                <legend className="px-2 font-serif-heading text-base text-[#1B2430]">
+              <fieldset className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[4px] p-5 space-y-4">
+                <legend className="px-2 font-serif-heading text-base text-[var(--text-primary)]">
                   1. Kaza Bilgileri
                 </legend>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                   <div>
                     <label
                       htmlFor="accident_date"
-                      className="block text-sm font-medium text-[#1B2430]"
+                      className="block text-sm font-medium text-[var(--text-primary)]"
                     >
                       Kaza tarihi
                     </label>
-                    <p className="text-xs text-[#566070] mt-0.5 mb-1.5">
+                    <p className="text-xs text-[var(--text-secondary)] mt-0.5 mb-1.5">
                       Olayın meydana geldiği tarih (asgari ücret ve dönem hesabı için kullanılır).
                     </p>
                     <input
@@ -655,18 +671,18 @@ export default function App() {
                       name="accident_date"
                       value={formData.accident_date}
                       onChange={handleChange}
-                      className="w-full bg-[#FFFFFF] border border-[#D9DEE5] rounded-[4px] px-3 py-2 text-sm text-[#1B2430] focus:outline-none focus:border-[#1F3A5F] tabular-nums"
+                      className="w-full bg-[var(--bg-input)] border border-[var(--border-default)] rounded-[4px] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] tabular-nums"
                     />
                   </div>
 
                   <div>
                     <label
                       htmlFor="accident_type"
-                      className="block text-sm font-medium text-[#1B2430]"
+                      className="block text-sm font-medium text-[var(--text-primary)]"
                     >
                       Kaza oluş türü
                     </label>
-                    <p className="text-xs text-[#566070] mt-0.5 mb-1.5">
+                    <p className="text-xs text-[var(--text-secondary)] mt-0.5 mb-1.5">
                       Kaza tespit tutanağındaki temel çarpışma veya olay sınıfı.
                     </p>
                     <select
@@ -674,7 +690,7 @@ export default function App() {
                       name="accident_type"
                       value={formData.accident_type}
                       onChange={handleChange}
-                      className="w-full bg-[#FFFFFF] border border-[#D9DEE5] rounded-[4px] px-3 py-2 text-sm text-[#1B2430] focus:outline-none focus:border-[#1F3A5F]"
+                      className="w-full bg-[var(--bg-input)] border border-[var(--border-default)] rounded-[4px] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
                     >
                       <option value="">Seçiniz</option>
                       <option value="carpisma">Araçların Çarpışması</option>
@@ -687,10 +703,10 @@ export default function App() {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                   <div>
-                    <label htmlFor="case_type" className="block text-sm font-medium text-[#1B2430]">
+                    <label htmlFor="case_type" className="block text-sm font-medium text-[var(--text-primary)]">
                       Dava türü
                     </label>
-                    <p className="text-xs text-[#566070] mt-0.5 mb-1.5">
+                    <p className="text-xs text-[var(--text-secondary)] mt-0.5 mb-1.5">
                       Emsal araması bu türdeki kararlarla sınırlandırılır.
                     </p>
                     <select
@@ -698,7 +714,7 @@ export default function App() {
                       name="case_type"
                       value={formData.case_type}
                       onChange={handleChange}
-                      className="w-full bg-[#FFFFFF] border border-[#D9DEE5] rounded-[4px] px-3 py-2 text-sm text-[#1B2430] focus:outline-none focus:border-[#1F3A5F]"
+                      className="w-full bg-[var(--bg-input)] border border-[var(--border-default)] rounded-[4px] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
                     >
                       <option value="yaralanma">Yaralanmalı kaza</option>
                       <option value="olum">Ölümlü kaza (bu sürümde kapsam dışı)</option>
@@ -706,10 +722,10 @@ export default function App() {
                   </div>
                 </div>
                 <div>
-                  <label htmlFor="narrative" className="block text-sm font-medium text-[#1B2430]">
+                  <label htmlFor="narrative" className="block text-sm font-medium text-[var(--text-primary)]">
                     Olayın kısa anlatımı
                   </label>
-                  <p className="text-xs text-[#566070] mt-0.5 mb-1.5">
+                  <p className="text-xs text-[var(--text-secondary)] mt-0.5 mb-1.5">
                     Kazanın nasıl olduğu, yaralanma ve kusur durumu. Benzer kararlar bu metne göre aranır;
                     kişisel bilgi (ad, plaka, T.C. kimlik no) yazmayınız.
                   </p>
@@ -720,10 +736,10 @@ export default function App() {
                     maxLength={5000}
                     value={formData.narrative}
                     onChange={handleChange}
-                    className="w-full bg-[#FFFFFF] border border-[#D9DEE5] rounded-[4px] px-3 py-2 text-sm text-[#1B2430] focus:outline-none focus:border-[#1F3A5F]"
+                    className="w-full bg-[var(--bg-input)] border border-[var(--border-default)] rounded-[4px] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
                   />
                 </div>
-                <label className="flex items-start gap-2 text-xs text-[#566070]">
+                <label className="flex items-start gap-2 text-xs text-[var(--text-secondary)]">
                   <input
                     type="checkbox"
                     name="include_summary"
@@ -737,7 +753,7 @@ export default function App() {
                   </span>
                 </label>
                 {DEV_MODE && formData.include_summary && (
-                  <label className="flex items-start gap-2 text-xs text-[#566070] pl-5">
+                  <label className="flex items-start gap-2 text-xs text-[var(--text-secondary)] pl-5">
                     <input
                       type="checkbox"
                       name="show_thinking"
@@ -753,16 +769,16 @@ export default function App() {
               </fieldset>
 
               {/* Bölüm 2: Kişi ve Gelir */}
-              <fieldset className="bg-[#F6F7F9] border border-[#D9DEE5] rounded-[4px] p-5 space-y-4">
-                <legend className="px-2 font-serif-heading text-base text-[#1B2430]">
+              <fieldset className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[4px] p-5 space-y-4">
+                <legend className="px-2 font-serif-heading text-base text-[var(--text-primary)]">
                   2. Kişi ve Gelir Bilgileri
                 </legend>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                   <div>
-                    <label htmlFor="age" className="block text-sm font-medium text-[#1B2430]">
+                    <label htmlFor="age" className="block text-sm font-medium text-[var(--text-primary)]">
                       Kaza tarihindeki yaş
                     </label>
-                    <p className="text-xs text-[#566070] mt-0.5 mb-1.5">
+                    <p className="text-xs text-[var(--text-secondary)] mt-0.5 mb-1.5">
                       TRH-2010 bakiye ömür ve aktif/pasif devre süresi için tam yıl.
                     </p>
                     <input
@@ -773,15 +789,15 @@ export default function App() {
                       max="120"
                       value={formData.age}
                       onChange={handleChange}
-                      className="w-full bg-[#FFFFFF] border border-[#D9DEE5] rounded-[4px] px-3 py-2 text-sm text-[#1B2430] focus:outline-none focus:border-[#1F3A5F] tabular-nums"
+                      className="w-full bg-[var(--bg-input)] border border-[var(--border-default)] rounded-[4px] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] tabular-nums"
                     />
                   </div>
 
                   <div>
-                    <label htmlFor="gender" className="block text-sm font-medium text-[#1B2430]">
+                    <label htmlFor="gender" className="block text-sm font-medium text-[var(--text-primary)]">
                       Cinsiyet
                     </label>
-                    <p className="text-xs text-[#566070] mt-0.5 mb-1.5">
+                    <p className="text-xs text-[var(--text-secondary)] mt-0.5 mb-1.5">
                       TRH-2010 kadın ve erkek yaşam süresi katsayıları farklıdır.
                     </p>
                     <select
@@ -789,7 +805,7 @@ export default function App() {
                       name="gender"
                       value={formData.gender}
                       onChange={handleChange}
-                      className="w-full bg-[#FFFFFF] border border-[#D9DEE5] rounded-[4px] px-3 py-2 text-sm text-[#1B2430] focus:outline-none focus:border-[#1F3A5F]"
+                      className="w-full bg-[var(--bg-input)] border border-[var(--border-default)] rounded-[4px] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
                     >
                       <option value="">Seçiniz</option>
                       <option value="E">Erkek</option>
@@ -800,11 +816,11 @@ export default function App() {
                   <div>
                     <label
                       htmlFor="monthly_income"
-                      className="block text-sm font-medium text-[#1B2430]"
+                      className="block text-sm font-medium text-[var(--text-primary)]"
                     >
                       Aylık gelir (TL)
                     </label>
-                    <p className="text-xs text-[#566070] mt-0.5 mb-1.5">
+                    <p className="text-xs text-[var(--text-secondary)] mt-0.5 mb-1.5">
                       Belgelenebilir aylık kazanç tutarı. Belirtilmezse uyarı verilir.
                     </p>
                     <input
@@ -815,18 +831,18 @@ export default function App() {
                       step="0.01"
                       value={formData.monthly_income}
                       onChange={handleChange}
-                      className="w-full bg-[#FFFFFF] border border-[#D9DEE5] rounded-[4px] px-3 py-2 text-sm text-[#1B2430] focus:outline-none focus:border-[#1F3A5F] tabular-nums"
+                      className="w-full bg-[var(--bg-input)] border border-[var(--border-default)] rounded-[4px] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] tabular-nums"
                     />
                   </div>
 
                   <div>
                     <label
                       htmlFor="income_basis"
-                      className="block text-sm font-medium text-[#1B2430]"
+                      className="block text-sm font-medium text-[var(--text-primary)]"
                     >
                       Gelir esası
                     </label>
-                    <p className="text-xs text-[#566070] mt-0.5 mb-1.5">
+                    <p className="text-xs text-[var(--text-secondary)] mt-0.5 mb-1.5">
                       Girilen aylık tutarın net veya brüt olma durumu.
                     </p>
                     <select
@@ -834,7 +850,7 @@ export default function App() {
                       name="income_basis"
                       value={formData.income_basis}
                       onChange={handleChange}
-                      className="w-full bg-[#FFFFFF] border border-[#D9DEE5] rounded-[4px] px-3 py-2 text-sm text-[#1B2430] focus:outline-none focus:border-[#1F3A5F]"
+                      className="w-full bg-[var(--bg-input)] border border-[var(--border-default)] rounded-[4px] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
                     >
                       <option value="">Seçiniz</option>
                       <option value="net">Net Gelir</option>
@@ -845,19 +861,19 @@ export default function App() {
               </fieldset>
 
               {/* Bölüm 3: Yaralanma ve Masraflar */}
-              <fieldset className="bg-[#F6F7F9] border border-[#D9DEE5] rounded-[4px] p-5 space-y-4">
-                <legend className="px-2 font-serif-heading text-base text-[#1B2430]">
+              <fieldset className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[4px] p-5 space-y-4">
+                <legend className="px-2 font-serif-heading text-base text-[var(--text-primary)]">
                   3. Yaralanma ve Masraf Bilgileri
                 </legend>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
                   <div>
                     <label
                       htmlFor="disability_rate"
-                      className="block text-sm font-medium text-[#1B2430]"
+                      className="block text-sm font-medium text-[var(--text-primary)]"
                     >
                       Sürekli maluliyet oranı (%)
                     </label>
-                    <p className="text-xs text-[#566070] mt-0.5 mb-1.5">
+                    <p className="text-xs text-[var(--text-secondary)] mt-0.5 mb-1.5">
                       Sağlık kurulu raporundaki iş gücü kaybı yüzdesi (0–100).
                     </p>
                     <input
@@ -869,18 +885,18 @@ export default function App() {
                       step="0.1"
                       value={formData.disability_rate}
                       onChange={handleChange}
-                      className="w-full bg-[#FFFFFF] border border-[#D9DEE5] rounded-[4px] px-3 py-2 text-sm text-[#1B2430] focus:outline-none focus:border-[#1F3A5F] tabular-nums"
+                      className="w-full bg-[var(--bg-input)] border border-[var(--border-default)] rounded-[4px] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] tabular-nums"
                     />
                   </div>
 
                   <div>
                     <label
                       htmlFor="temporary_incapacity_months"
-                      className="block text-sm font-medium text-[#1B2430]"
+                      className="block text-sm font-medium text-[var(--text-primary)]"
                     >
                       Geçici iş göremezlik (ay)
                     </label>
-                    <p className="text-xs text-[#566070] mt-0.5 mb-1.5">
+                    <p className="text-xs text-[var(--text-secondary)] mt-0.5 mb-1.5">
                       İyileşme süresince çalışılamayan toplam ay sayısı.
                     </p>
                     <input
@@ -892,18 +908,18 @@ export default function App() {
                       step="0.5"
                       value={formData.temporary_incapacity_months}
                       onChange={handleChange}
-                      className="w-full bg-[#FFFFFF] border border-[#D9DEE5] rounded-[4px] px-3 py-2 text-sm text-[#1B2430] focus:outline-none focus:border-[#1F3A5F] tabular-nums"
+                      className="w-full bg-[var(--bg-input)] border border-[var(--border-default)] rounded-[4px] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] tabular-nums"
                     />
                   </div>
 
                   <div>
                     <label
                       htmlFor="non_pecuniary_claim"
-                      className="block text-sm font-medium text-[#1B2430]"
+                      className="block text-sm font-medium text-[var(--text-primary)]"
                     >
                       Manevi tazminat talebi (TL)
                     </label>
-                    <p className="text-xs text-[#566070] mt-0.5 mb-1.5">
+                    <p className="text-xs text-[var(--text-secondary)] mt-0.5 mb-1.5">
                       Varsa talep edilen manevi tazminat tutarı (opsiyonel).
                     </p>
                     <input
@@ -914,26 +930,26 @@ export default function App() {
                       step="0.01"
                       value={formData.non_pecuniary_claim}
                       onChange={handleChange}
-                      className="w-full bg-[#FFFFFF] border border-[#D9DEE5] rounded-[4px] px-3 py-2 text-sm text-[#1B2430] focus:outline-none focus:border-[#1F3A5F] tabular-nums"
+                      className="w-full bg-[var(--bg-input)] border border-[var(--border-default)] rounded-[4px] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] tabular-nums"
                     />
                   </div>
                 </div>
               </fieldset>
 
               {/* Bölüm 4: Kusur ve Poliçe */}
-              <fieldset className="bg-[#F6F7F9] border border-[#D9DEE5] rounded-[4px] p-5 space-y-4">
-                <legend className="px-2 font-serif-heading text-base text-[#1B2430]">
+              <fieldset className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[4px] p-5 space-y-4">
+                <legend className="px-2 font-serif-heading text-base text-[var(--text-primary)]">
                   4. Kusur ve Konum Bilgileri
                 </legend>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
                   <div>
                     <label
                       htmlFor="victim_role"
-                      className="block text-sm font-medium text-[#1B2430]"
+                      className="block text-sm font-medium text-[var(--text-primary)]"
                     >
                       Kazadaki sıfat / konum
                     </label>
-                    <p className="text-xs text-[#566070] mt-0.5 mb-1.5">
+                    <p className="text-xs text-[var(--text-secondary)] mt-0.5 mb-1.5">
                       Zarar görenin olay anındaki konumu (sürücü, yolcu, yaya).
                     </p>
                     <select
@@ -941,7 +957,7 @@ export default function App() {
                       name="victim_role"
                       value={formData.victim_role}
                       onChange={handleChange}
-                      className="w-full bg-[#FFFFFF] border border-[#D9DEE5] rounded-[4px] px-3 py-2 text-sm text-[#1B2430] focus:outline-none focus:border-[#1F3A5F]"
+                      className="w-full bg-[var(--bg-input)] border border-[var(--border-default)] rounded-[4px] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
                     >
                       <option value="">Seçiniz</option>
                       <option value="surucu">Sürücü</option>
@@ -953,11 +969,11 @@ export default function App() {
                   <div>
                     <label
                       htmlFor="plaintiff_fault"
-                      className="block text-sm font-medium text-[#1B2430]"
+                      className="block text-sm font-medium text-[var(--text-primary)]"
                     >
                       Davacı kusur oranı (%)
                     </label>
-                    <p className="text-xs text-[#566070] mt-0.5 mb-1.5">
+                    <p className="text-xs text-[var(--text-secondary)] mt-0.5 mb-1.5">
                       Zarar görenin kazadaki kendi kusur yüzdesi (0–100).
                     </p>
                     <input
@@ -969,7 +985,7 @@ export default function App() {
                       step="1"
                       value={formData.plaintiff_fault}
                       onChange={handleChange}
-                      className="w-full bg-[#FFFFFF] border border-[#D9DEE5] rounded-[4px] px-3 py-2 text-sm text-[#1B2430] focus:outline-none focus:border-[#1F3A5F] tabular-nums"
+                      className="w-full bg-[var(--bg-input)] border border-[var(--border-default)] rounded-[4px] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] tabular-nums"
                     />
                   </div>
 
@@ -977,11 +993,11 @@ export default function App() {
                     <div>
                       <label
                         htmlFor="seatbelt_or_helmet"
-                        className="block text-sm font-medium text-[#1B2430]"
+                        className="block text-sm font-medium text-[var(--text-primary)]"
                       >
                         Emniyet kemeri / kask
                       </label>
-                      <p className="text-xs text-[#566070] mt-0.5 mb-1.5">
+                      <p className="text-xs text-[var(--text-secondary)] mt-0.5 mb-1.5">
                         Kaza sırasında koruyucu ekipman kullanımı bilgisi.
                       </p>
                       <select
@@ -989,7 +1005,7 @@ export default function App() {
                         name="seatbelt_or_helmet"
                         value={formData.seatbelt_or_helmet}
                         onChange={handleChange}
-                        className="w-full bg-[#FFFFFF] border border-[#D9DEE5] rounded-[4px] px-3 py-2 text-sm text-[#1B2430] focus:outline-none focus:border-[#1F3A5F]"
+                        className="w-full bg-[var(--bg-input)] border border-[var(--border-default)] rounded-[4px] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
                       >
                         <option value="">Belirtilmedi</option>
                         <option value="true">Takılıydı</option>
@@ -1004,7 +1020,7 @@ export default function App() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="px-6 py-2.5 text-sm font-medium text-[#FFFFFF] bg-[#1F3A5F] hover:bg-[#172C49] disabled:opacity-50 rounded-[4px] transition-colors cursor-pointer"
+                  className="px-6 py-2.5 text-sm font-medium text-[#FFFFFF] bg-[var(--accent-solid)] hover:bg-[var(--accent-solid-hover)] disabled:opacity-50 rounded-[4px] transition-colors cursor-pointer"
                 >
                   {loading ? 'Hesaplanıyor, emsaller aranıyor...' : 'Tazminat Hesapla'}
                 </button>
@@ -1016,42 +1032,42 @@ export default function App() {
 
           {/* HATA MESAJI */}
           {error && (
-            <div className="bg-[#FFF6E5] border border-[#D9DEE5] rounded-[4px] p-4 text-sm text-[#4A3500] no-print">
+            <div className="bg-[var(--warning-bg)] border border-[var(--border-default)] rounded-[4px] p-4 text-sm text-[var(--warning-text)] no-print">
               <strong className="font-semibold">İşlem Hatası:</strong> {error}
             </div>
           )}
 
           {/* SONUÇ RAPORU BÖLÜMÜ (Rapor Düzeni) */}
           {result && comp && (
-            <section className="space-y-8 pt-4 border-t border-[#D9DEE5]">
+            <section className="space-y-8 pt-4 border-t border-[var(--border-default)]">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print">
                 <div>
-                  <h2 className="font-serif-heading text-xl text-[#1B2430]">
+                  <h2 className="font-serif-heading text-xl text-[var(--text-primary)]">
                     Hesaplama Sonuç Raporu
                   </h2>
-                  <p className="text-xs text-[#566070] mt-0.5">
+                  <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                     Aşağıdaki döküm girilen parametrelere göre oluşturulan ön hesaplama özetidir.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={handlePrint}
-                  className="px-4 py-2 text-xs font-medium text-[#1F3A5F] bg-[#F6F7F9] hover:bg-[#EBEEF3] border border-[#D9DEE5] rounded-[4px] transition-colors cursor-pointer self-start sm:self-auto"
+                  className="px-4 py-2 text-xs font-medium text-[var(--accent)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-default)] rounded-[4px] transition-colors cursor-pointer self-start sm:self-auto"
                 >
                   Hesaplama özeti (PDF)
                 </button>
               </div>
 
               {result.status === 'kapsam_disi' && (
-                <div className="bg-[#FFF6E5] border border-[#C98A2E] rounded-[4px] p-4 text-xs text-[#4A3500] print-block">
+                <div className="bg-[var(--warning-bg)] border border-[var(--warning-border)] rounded-[4px] p-4 text-xs text-[var(--warning-text)] print-block">
                   {result.message}
                 </div>
               )}
 
               {/* Motor Doğrulama Hataları */}
               {engineErrors.length > 0 && (
-                <div className="bg-[#FFF6E5] border border-[#C98A2E] rounded-[4px] p-4 space-y-2 text-[#4A3500] print-block">
-                  <h3 className="font-serif-heading text-sm text-[#4A3500]">
+                <div className="bg-[var(--warning-bg)] border border-[var(--warning-border)] rounded-[4px] p-4 space-y-2 text-[var(--warning-text)] print-block">
+                  <h3 className="font-serif-heading text-sm text-[var(--warning-text)]">
                     Hesap yapılamadı: girilen bilgileri kontrol edin
                   </h3>
                   <ul className="list-disc pl-5 space-y-1 text-xs leading-relaxed">
@@ -1064,23 +1080,23 @@ export default function App() {
 
               {/* Sonuç özeti */}
               {engineErrors.length === 0 && result.status !== 'kapsam_disi' && (
-                <div className="border border-[#1F3A5F] rounded-[4px] p-5 space-y-4 print-block">
-                  <h3 className="font-serif-heading text-lg text-[#1B2430]">Sonuç özeti</h3>
+                <div className="border border-[var(--accent)] rounded-[4px] p-5 space-y-4 print-block">
+                  <h3 className="font-serif-heading text-lg text-[var(--text-primary)]">Sonuç özeti</h3>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
-                      <div className="text-xs text-[#566070]">Tahmini net maddi tazminat</div>
-                      <div className="text-xl font-semibold text-[#1F3A5F] tabular-nums mt-0.5">
+                      <div className="text-xs text-[var(--text-secondary)]">Tahmini net maddi tazminat</div>
+                      <div className="text-xl font-semibold text-[var(--accent)] tabular-nums mt-0.5">
                         {formatCurrencyTR(comp.net_total)}
                       </div>
-                      <div className="text-[11px] text-[#566070] mt-0.5">{formatRuleVersion(comp.rule_version)}</div>
+                      <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">{formatRuleVersion(comp.rule_version)}</div>
                     </div>
                     {methodRange && (
                       <div>
-                        <div className="text-xs text-[#566070]">İki yöntemle hesaplanan aralık</div>
-                        <div className="text-base font-medium text-[#1B2430] tabular-nums mt-0.5">
+                        <div className="text-xs text-[var(--text-secondary)]">İki yöntemle hesaplanan aralık</div>
+                        <div className="text-base font-medium text-[var(--text-primary)] tabular-nums mt-0.5">
                           {formatCurrencyTR(methodRange[0])} – {formatCurrencyTR(methodRange[1])}
                         </div>
-                        <div className="text-[11px] text-[#566070] mt-0.5">
+                        <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
                           <Term tip={TERMS.genel_sartlar}>Genel Şartlar</Term> ve{' '}
                           <Term tip={TERMS.yargitay}>Yargıtay</Term> yöntemleri
                         </div>
@@ -1088,18 +1104,18 @@ export default function App() {
                     )}
                     {costs?.total_upfront_costs !== undefined && (
                       <div>
-                        <div className="text-xs text-[#566070]">Dava açılırken ödenecek tahmini masraf</div>
-                        <div className="text-base font-medium text-[#1B2430] tabular-nums mt-0.5">
+                        <div className="text-xs text-[var(--text-secondary)]">Dava açılırken ödenecek tahmini masraf</div>
+                        <div className="text-base font-medium text-[var(--text-primary)] tabular-nums mt-0.5">
                           {formatCurrencyTR(costs.total_upfront_costs)}
                         </div>
-                        <div className="text-[11px] text-[#566070] mt-0.5">
+                        <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
                           Başvurma harcı, peşin harç ve tahmini bilirkişi ücreti. Peşin harç, dava değeri olarak
                           hesaplanan tutarın tamamı alınarak bulundu.
                         </div>
                       </div>
                     )}
                   </div>
-                  <div className="text-xs text-[#1B2430] leading-relaxed border-t border-[#D9DEE5] pt-3 space-y-1">
+                  <div className="text-xs text-[var(--text-primary)] leading-relaxed border-t border-[var(--border-default)] pt-3 space-y-1">
                     {Number(comp.excess_over_limit) > 0 && (
                       <p>
                         Zorunlu trafik sigortasının kişi başı teminat limiti {formatCurrencyTR(comp.policy_limit)}.
@@ -1111,7 +1127,7 @@ export default function App() {
                     )}
                     {precedentLine && <p>{precedentLine}</p>}
                     {warningGroups.hesap.length > 0 && (
-                      <p className="text-[#566070]">
+                      <p className="text-[var(--text-secondary)]">
                         Hesapta {warningGroups.hesap.length} varsayım veya kontrol notu var; aşağıda listelenmiştir.
                       </p>
                     )}
@@ -1121,7 +1137,7 @@ export default function App() {
 
               {warningGroups.hesap.length > 0 && (
                 <Collapsible title="Hesapta yapılan varsayımlar ve kontrol edilecekler" count={warningGroups.hesap.length} defaultOpen>
-                  <ul className="list-disc pl-5 space-y-1.5 text-xs text-[#4A3500] leading-relaxed">
+                  <ul className="list-disc pl-5 space-y-1.5 text-xs text-[var(--warning-text)] leading-relaxed">
                     {warningGroups.hesap.map((w, idx) => (
                       <li key={idx}>{w}</li>
                     ))}
@@ -1131,38 +1147,38 @@ export default function App() {
 
               {engineErrors.length === 0 && result.status !== 'kapsam_disi' && (
                 <Collapsible title="Tazminat hesabı ayrıntısı" defaultOpen>
-                <div className="overflow-x-auto border border-[#D9DEE5] rounded-[4px]">
+                <div className="overflow-x-auto border border-[var(--border-default)] rounded-[4px]">
                   <table className="w-full text-left border-collapse text-xs sm:text-sm">
                     <thead>
-                      <tr className="bg-[#F6F7F9] border-b border-[#D9DEE5] text-[#1B2430]">
+                      <tr className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-primary)]">
                         <th className="py-2.5 px-4 font-semibold">Zarar Kalemi</th>
                         <th className="py-2.5 px-4 font-semibold">Hukuki / Aktüeryal Dayanak</th>
                         <th className="py-2.5 px-4 font-semibold text-right">Hesaplanan Tutar</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#D9DEE5]">
+                    <tbody className="divide-y divide-[var(--border-default)]">
                       <tr>
-                        <td className="py-3 px-4 font-medium text-[#1B2430]">
+                        <td className="py-3 px-4 font-medium text-[var(--text-primary)]">
                           Sürekli İş Göremezlik (Kalıcı Maluliyet)
                         </td>
-                        <td className="py-3 px-4 text-xs text-[#566070]">
+                        <td className="py-3 px-4 text-xs text-[var(--text-secondary)]">
                           TBK m. 54/3 — {formatRuleVersion(comp.rule_version)}
                         </td>
-                        <td className="py-3 px-4 text-right font-medium text-[#1B2430] tabular-nums">
+                        <td className="py-3 px-4 text-right font-medium text-[var(--text-primary)] tabular-nums">
                           {formatCurrencyTR(comp.items?.permanent_disability?.amount)}
                         </td>
                       </tr>
                       <tr>
-                        <td className="py-3 px-4 font-medium text-[#1B2430]">
+                        <td className="py-3 px-4 font-medium text-[var(--text-primary)]">
                           Geçici İş Göremezlik Tazminatı
                         </td>
-                        <td className="py-3 px-4 text-xs text-[#566070]">
+                        <td className="py-3 px-4 text-xs text-[var(--text-secondary)]">
                           TBK m. 54/2, Tedavi ve İyileşme Süresi Gelir Kaybı Esası
                         </td>
-                        <td className="py-3 px-4 text-right font-medium text-[#1B2430] tabular-nums">
+                        <td className="py-3 px-4 text-right font-medium text-[var(--text-primary)] tabular-nums">
                           {caseSummary.temporary_incapacity_months === null ||
                           caseSummary.temporary_incapacity_months === undefined
-                            ? <span className="text-[#566070] font-normal">Girilmedi</span>
+                            ? <span className="text-[var(--text-secondary)] font-normal">Girilmedi</span>
                             : formatCurrencyTR(comp.items?.temporary_disability?.amount)}
                         </td>
                       </tr>
@@ -1170,22 +1186,22 @@ export default function App() {
                         caseSummary.non_pecuniary_claim !== undefined &&
                         Number(caseSummary.non_pecuniary_claim) > 0 && (
                           <tr>
-                            <td className="py-3 px-4 font-medium text-[#1B2430]">
+                            <td className="py-3 px-4 font-medium text-[var(--text-primary)]">
                               Manevi Tazminat Talebi (Kullanıcı Beyanı)
                             </td>
-                            <td className="py-3 px-4 text-xs text-[#566070]">
+                            <td className="py-3 px-4 text-xs text-[var(--text-secondary)]">
                               TBK m. 56 (Hâkimin takdir yetkisine tabidir; aktüeryal hesaba dahil değildir)
                             </td>
-                            <td className="py-3 px-4 text-right font-medium text-[#566070] tabular-nums">
+                            <td className="py-3 px-4 text-right font-medium text-[var(--text-secondary)] tabular-nums">
                               {formatCurrencyTR(caseSummary.non_pecuniary_claim)}
                             </td>
                           </tr>
                         )}
-                      <tr className="bg-[#F6F7F9] font-semibold text-[#1B2430]">
+                      <tr className="bg-[var(--bg-surface)] font-semibold text-[var(--text-primary)]">
                         <td className="py-3 px-4" colSpan={2}>
                           Toplam Hesaplanan Net Maddi Tazminat
                         </td>
-                        <td className="py-3 px-4 text-right text-[#1F3A5F] tabular-nums">
+                        <td className="py-3 px-4 text-right text-[var(--accent)] tabular-nums">
                           {formatCurrencyTR(comp.net_total)}
                         </td>
                       </tr>
@@ -1194,20 +1210,20 @@ export default function App() {
                 </div>
 
                 {methodComparison && Object.keys(methodComparison).length > 0 && (
-                  <div className="bg-[#F6F7F9] border border-[#D9DEE5] rounded-[4px] p-4 space-y-2 text-xs">
-                    <div className="font-semibold text-[#1B2430]">
+                  <div className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[4px] p-4 space-y-2 text-xs">
+                    <div className="font-semibold text-[var(--text-primary)]">
                       Yöntem Karşılaştırması (Net Maddi Tazminat)
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {Object.entries(methodComparison).map(([key, detail]) => (
                         <div
                           key={key}
-                          className="bg-[#FFFFFF] border border-[#D9DEE5] rounded-[4px] p-3 flex items-center justify-between gap-2"
+                          className="bg-[var(--bg-input)] border border-[var(--border-default)] rounded-[4px] p-3 flex items-center justify-between gap-2"
                         >
-                          <span className="text-[#566070]">
+                          <span className="text-[var(--text-secondary)]">
                             <Term tip={TERMS[key] || ''}>{METHOD_COMPARISON_LABELS[key] || key}</Term>
                           </span>
-                          <span className="font-semibold text-[#1B2430] tabular-nums">
+                          <span className="font-semibold text-[var(--text-primary)] tabular-nums">
                             {formatCurrencyTR(detail?.net_total)}
                           </span>
                         </div>
@@ -1220,19 +1236,19 @@ export default function App() {
 
               {costs && Object.keys(costs).length > 0 && (
                 <Collapsible title="Yargılama giderleri ve harçlar">
-                  <div className="overflow-x-auto border border-[#D9DEE5] rounded-[4px]">
+                  <div className="overflow-x-auto border border-[var(--border-default)] rounded-[4px]">
                     <table className="w-full text-left border-collapse text-xs sm:text-sm">
                       <thead>
-                        <tr className="bg-[#F6F7F9] border-b border-[#D9DEE5] text-[#1B2430]">
+                        <tr className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-primary)]">
                           <th className="py-2.5 px-4 font-semibold">Gider Kalemi</th>
                           <th className="py-2.5 px-4 font-semibold">Dayanak</th>
                           <th className="py-2.5 px-4 font-semibold text-right">Tutar</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#D9DEE5]">
+                      <tbody className="divide-y divide-[var(--border-default)]">
                         <tr>
-                          <td className="py-2.5 px-4 text-[#1B2430]">Başvurma Harcı</td>
-                          <td className="py-2.5 px-4 text-xs text-[#566070]">
+                          <td className="py-2.5 px-4 text-[var(--text-primary)]">Başvurma Harcı</td>
+                          <td className="py-2.5 px-4 text-xs text-[var(--text-secondary)]">
                             492 sayılı Harçlar Kanunu Tarifesi
                           </td>
                           <td className="py-2.5 px-4 text-right tabular-nums">
@@ -1240,8 +1256,8 @@ export default function App() {
                           </td>
                         </tr>
                         <tr>
-                          <td className="py-2.5 px-4 text-[#1B2430]">Peşin Karar ve İlam Harcı</td>
-                          <td className="py-2.5 px-4 text-xs text-[#566070]">
+                          <td className="py-2.5 px-4 text-[var(--text-primary)]">Peşin Karar ve İlam Harcı</td>
+                          <td className="py-2.5 px-4 text-xs text-[var(--text-secondary)]">
                             Nispi Harç Oranı (Binde 68,31'in 1/4'ü)
                           </td>
                           <td className="py-2.5 px-4 text-right tabular-nums">
@@ -1250,8 +1266,8 @@ export default function App() {
                         </tr>
                         {costs.bilirkisi_ucreti !== undefined && (
                           <tr>
-                            <td className="py-2.5 px-4 text-[#1B2430]">Bilirkişi Ücreti (tahmini)</td>
-                            <td className="py-2.5 px-4 text-xs text-[#566070]">
+                            <td className="py-2.5 px-4 text-[var(--text-primary)]">Bilirkişi Ücreti (tahmini)</td>
+                            <td className="py-2.5 px-4 text-xs text-[var(--text-secondary)]">
                               Kesin tutarı mahkeme belirler
                             </td>
                             <td className="py-2.5 px-4 text-right tabular-nums">
@@ -1259,11 +1275,11 @@ export default function App() {
                             </td>
                           </tr>
                         )}
-                        <tr className="bg-[#F6F7F9] font-semibold">
-                          <td className="py-2.5 px-4 text-[#1B2430]" colSpan={2}>
+                        <tr className="bg-[var(--bg-surface)] font-semibold">
+                          <td className="py-2.5 px-4 text-[var(--text-primary)]" colSpan={2}>
                             Dava Açılırken Ödenecek Toplam
                           </td>
-                          <td className="py-2.5 px-4 text-right text-[#1B2430] tabular-nums">
+                          <td className="py-2.5 px-4 text-right text-[var(--text-primary)] tabular-nums">
                             {formatCurrencyTR(costs.total_upfront_costs)}
                           </td>
                         </tr>
@@ -1284,29 +1300,29 @@ export default function App() {
               )}
 
               <Collapsible title="Girdi özeti">
-                <div className="bg-[#F6F7F9] border border-[#D9DEE5] rounded-[4px] p-4">
+                <div className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[4px] p-4">
                   <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3 text-xs">
                     <div>
-                      <dt className="text-[#566070]">Kaza Tarihi</dt>
-                      <dd className="font-medium text-[#1B2430] mt-0.5 tabular-nums">
+                      <dt className="text-[var(--text-secondary)]">Kaza Tarihi</dt>
+                      <dd className="font-medium text-[var(--text-primary)] mt-0.5 tabular-nums">
                         {formatDateTR(caseSummary.accident_date)}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[#566070]">Kaza Türü</dt>
-                      <dd className="font-medium text-[#1B2430] mt-0.5">
+                      <dt className="text-[var(--text-secondary)]">Kaza Türü</dt>
+                      <dd className="font-medium text-[var(--text-primary)] mt-0.5">
                         {ACCIDENT_TYPE_LABELS[caseSummary.accident_type] || 'Belirtilmedi'}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[#566070]">Kazadaki Konum</dt>
-                      <dd className="font-medium text-[#1B2430] mt-0.5">
+                      <dt className="text-[var(--text-secondary)]">Kazadaki Konum</dt>
+                      <dd className="font-medium text-[var(--text-primary)] mt-0.5">
                         {VICTIM_ROLE_LABELS[caseSummary.victim_role] || 'Belirtilmedi'}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[#566070]">Yaş / Cinsiyet</dt>
-                      <dd className="font-medium text-[#1B2430] mt-0.5 tabular-nums">
+                      <dt className="text-[var(--text-secondary)]">Yaş / Cinsiyet</dt>
+                      <dd className="font-medium text-[var(--text-primary)] mt-0.5 tabular-nums">
                         {caseSummary.age !== null && caseSummary.age !== undefined
                           ? `${caseSummary.age} yaş`
                           : 'Belirtilmedi'}{' '}
@@ -1315,8 +1331,8 @@ export default function App() {
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[#566070]">Aylık Gelir</dt>
-                      <dd className="font-medium text-[#1B2430] mt-0.5 tabular-nums">
+                      <dt className="text-[var(--text-secondary)]">Aylık Gelir</dt>
+                      <dd className="font-medium text-[var(--text-primary)] mt-0.5 tabular-nums">
                         {caseSummary.monthly_income !== null &&
                         caseSummary.monthly_income !== undefined
                           ? `${formatCurrencyTR(caseSummary.monthly_income)} (${
@@ -1326,8 +1342,8 @@ export default function App() {
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[#566070]">Maluliyet Oranı</dt>
-                      <dd className="font-medium text-[#1B2430] mt-0.5 tabular-nums">
+                      <dt className="text-[var(--text-secondary)]">Maluliyet Oranı</dt>
+                      <dd className="font-medium text-[var(--text-primary)] mt-0.5 tabular-nums">
                         {caseSummary.disability_rate !== null &&
                         caseSummary.disability_rate !== undefined
                           ? `%${(Number(caseSummary.disability_rate) * 100).toLocaleString('tr-TR')}`
@@ -1335,8 +1351,8 @@ export default function App() {
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[#566070]">Geçici İş Göremezlik</dt>
-                      <dd className="font-medium text-[#1B2430] mt-0.5 tabular-nums">
+                      <dt className="text-[var(--text-secondary)]">Geçici İş Göremezlik</dt>
+                      <dd className="font-medium text-[var(--text-primary)] mt-0.5 tabular-nums">
                         {caseSummary.temporary_incapacity_months !== null &&
                         caseSummary.temporary_incapacity_months !== undefined
                           ? `${Number(caseSummary.temporary_incapacity_months).toLocaleString('tr-TR')} ay`
@@ -1344,8 +1360,8 @@ export default function App() {
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[#566070]">Davacı Kusur Oranı</dt>
-                      <dd className="font-medium text-[#1B2430] mt-0.5 tabular-nums">
+                      <dt className="text-[var(--text-secondary)]">Davacı Kusur Oranı</dt>
+                      <dd className="font-medium text-[var(--text-primary)] mt-0.5 tabular-nums">
                         {caseSummary.plaintiff_fault !== null &&
                         caseSummary.plaintiff_fault !== undefined
                           ? `%${(Number(caseSummary.plaintiff_fault) * 100).toLocaleString('tr-TR')}`
@@ -1357,13 +1373,13 @@ export default function App() {
               </Collapsible>
 
               <Collapsible title="Hesabın dayanakları ve bilgilendirme">
-                <div className="bg-[#F6F7F9] border border-[#D9DEE5] rounded-[4px] p-4 text-xs text-[#566070] leading-relaxed space-y-2">
+                <div className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[4px] p-4 text-xs text-[var(--text-secondary)] leading-relaxed space-y-2">
                   <p>
-                    <strong className="text-[#1B2430] font-medium">
+                    <strong className="text-[var(--text-primary)] font-medium">
                       Uygulanan Yöntem ve Mevzuat:
                     </strong>{' '}
                     Hesaplamada 6098 sayılı TBK m. 54 ve 2918 sayılı KTK çerçevesinde{' '}
-                    <strong className="text-[#1B2430] font-medium">
+                    <strong className="text-[var(--text-primary)] font-medium">
                       {formatRuleVersion(comp.rule_version)}
                     </strong>{' '}
                     esas alınmıştır.
@@ -1381,7 +1397,7 @@ export default function App() {
                     )}
                   </p>
                   <p>
-                    <strong className="text-[#1B2430] font-medium">Bilgilendirme Niteliği:</strong>{' '}
+                    <strong className="text-[var(--text-primary)] font-medium">Bilgilendirme Niteliği:</strong>{' '}
                     Bu döküm yalnızca girilen beyan verilerine dayalı teknik bir ön hesaplama
                     özetidir; kesin hüküm veya resmî adli bilirkişi raporu niteliği taşımaz. Nihai
                     tazminat tutarı yargılama sürecinde alınacak kusur ve sağlık kurulu raporlarıyla

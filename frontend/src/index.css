@@ -2,11 +2,51 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  color-scheme: light;
+  --bg-page: #ffffff;
+  --bg-surface: #f6f7f9;
+  --bg-surface-hover: #ebeef3;
+  --bg-input: #ffffff;
+  --bg-progress-track: #e3e7ed;
+  --border-default: #d9dee5;
+  --text-primary: #1b2430;
+  --text-secondary: #566070;
+  --text-subtle: #8a93a0;
+  --accent: #1f3a5f;
+  --accent-solid: #1f3a5f;
+  --accent-solid-hover: #172c49;
+  --warning-bg: #fff6e5;
+  --warning-border: #c98a2e;
+  --warning-text: #4a3500;
+  --dev-note-text: #8a5a00;
+}
+
+.dark {
+  color-scheme: dark;
+  --bg-page: #0f141b;
+  --bg-surface: #161d27;
+  --bg-surface-hover: #1e2836;
+  --bg-input: #111821;
+  --bg-progress-track: #263242;
+  --border-default: #2b3748;
+  --text-primary: #e8edf4;
+  --text-secondary: #9aa6b8;
+  --text-subtle: #738196;
+  --accent: #6ea0e6;
+  --accent-solid: #2b5182;
+  --accent-solid-hover: #36639e;
+  --warning-bg: #2b2212;
+  --warning-border: #b87d28;
+  --warning-text: #f5d598;
+  --dev-note-text: #e5b567;
+}
+
 @layer base {
   html {
     font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-    background-color: #ffffff;
-    color: #1b2430;
+    background-color: var(--bg-page);
+    color: var(--text-primary);
     -webkit-font-smoothing: antialiased;
   }
 
@@ -21,6 +61,26 @@
 }
 
 @media print {
+  :root,
+  .dark {
+    color-scheme: light;
+    --bg-page: #ffffff;
+    --bg-surface: #f6f7f9;
+    --bg-surface-hover: #ebeef3;
+    --bg-input: #ffffff;
+    --bg-progress-track: #e3e7ed;
+    --border-default: #d9dee5;
+    --text-primary: #1b2430;
+    --text-secondary: #566070;
+    --text-subtle: #8a93a0;
+    --accent: #1f3a5f;
+    --accent-solid: #1f3a5f;
+    --accent-solid-hover: #172c49;
+    --warning-bg: #fff6e5;
+    --warning-border: #c98a2e;
+    --warning-text: #4a3500;
+    --dev-note-text: #8a5a00;
+  }
   body {
     background-color: #ffffff !important;
     color: #1b2430 !important;
