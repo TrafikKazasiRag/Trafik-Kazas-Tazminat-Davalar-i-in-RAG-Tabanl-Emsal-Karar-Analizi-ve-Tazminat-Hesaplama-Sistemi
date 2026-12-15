@@ -13,16 +13,17 @@ import queue
 import threading
 from typing import Any, Callable, Literal, Optional
 
+from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 from pydantic_core import to_jsonable_python
 
 from trafikrag.api.checks import input_checks
 from trafikrag.api.presentation import group_warnings
 from trafikrag.calculation.engine import CalculationEngine, deduplicate_warnings
 from trafikrag.calculation.parameters import to_decimal
-from trafikrag.domain.analysis import AnalysisResult, CaseInput
+from trafikrag.domain.analysis import ALLOWED_PLAINTIFF_FAULTS, AnalysisResult, CaseInput
 from trafikrag.services.analyze import analyze
 from trafikrag.services.precedents import PrecedentBackend, build_backend, load_corpus, present_precedents
 
@@ -42,25 +43,47 @@ CaseType = Literal["yaralanma", "olum", "hasar"]
 
 
 class AnalyzeRequest(BaseModel):
-    case_type: Optional[CaseType] = Field(default=None)
-    narrative: Optional[str] = Field(default=None, max_length=5000)
-    accident_type: Optional[AccidentType] = Field(default=None)
-    victim_role: Optional[str] = Field(default=None)  # surucu, yolcu, yaya
+    case_type: CaseType
+    narrative: str = Field(..., min_length=1, max_length=5000)
+    accident_type: AccidentType
+    victim_role: Literal["surucu", "yolcu", "yaya"]
     seatbelt_or_helmet: Optional[bool] = Field(default=None)
-    non_pecuniary_claim: Optional[float] = Field(default=None, ge=0.0)
-    age: Optional[int] = Field(default=None, ge=0, le=120)
-    gender: Optional[str] = Field(default=None)
+    non_pecuniary_claim: float = Field(..., ge=0.0)
+    age: int = Field(..., ge=0, le=120)
+    gender: str = Field(..., min_length=1)
     injury_type: Optional[str] = Field(default=None, max_length=200)
-    disability_rate: Optional[float] = Field(default=None, ge=0.0, le=1.0)
-    monthly_income: Optional[float] = Field(default=None, ge=0.0)
-    income_basis: Optional[str] = Field(default=None)
-    plaintiff_fault: Optional[float] = Field(default=None, ge=0.0, le=1.0)
-    temporary_incapacity_months: Optional[float] = Field(default=None, ge=0.0)
-    accident_date: Optional[str] = Field(default=None)
+    disability_rate: float = Field(..., ge=0.0, le=1.0)
+    monthly_income: float = Field(..., ge=0.0)
+    income_basis: str = Field(..., min_length=1)
+    plaintiff_fault: float = Field(..., ge=0.0, le=1.0)
+    temporary_incapacity_months: float = Field(..., ge=0.0)
+    accident_date: str = Field(..., min_length=1)
     include_summary: bool = Field(default=True, description="Emsallerden kaynaklı LLM özeti üretilsin mi")
     show_thinking: bool = Field(
         default=False, description="Geliştirici: modelin düşünme (CoT) metnini akışta gönder; doğrulanmaz, süreyi uzatır"
     )
+
+    @field_validator("narrative")
+    @classmethod
+    def _validate_narrative_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Olay anlatımı boş bırakılamaz.")
+        return value
+
+    @field_validator("plaintiff_fault")
+    @classmethod
+    def _validate_plaintiff_fault_steps(cls, value: float) -> float:
+        if Decimal(str(value)) not in ALLOWED_PLAINTIFF_FAULTS:
+            raise ValueError(
+                "Davacı kusur oranı yalnızca %0, %25, %50, %75 veya %100 (0, 0.25, 0.5, 0.75, 1) olabilir."
+            )
+        return value
+
+    @model_validator(mode="after")
+    def _validate_seatbelt_for_non_pedestrian(self) -> "AnalyzeRequest":
+        if self.victim_role != "yaya" and self.seatbelt_or_helmet is None:
+            raise ValueError("Sürücü ve yolcu için emniyet kemeri / kask bilgisi boş bırakılamaz.")
+        return self
 
 
 @lru_cache(maxsize=1)

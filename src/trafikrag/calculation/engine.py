@@ -141,6 +141,53 @@ class CalculationEngine:
         )
 
         regulation = select_disability_regulation(case.accident_date)
+
+        # Davacı %100 kusurluysa aktüeryal hesaplamaya girmeden doğrudan 0,00 TL sonuç üret
+        if case.plaintiff_fault is not None and to_decimal(case.plaintiff_fault) == Decimal("1"):
+            zero = Decimal("0.00")
+            item_results = {
+                item.name: {
+                    "amount": zero,
+                    "formula": "Davacı %100 kusurlu olduğundan doğrudan 0,00 TL hesaplandı",
+                    "inputs": {"plaintiff_fault": Decimal("1")},
+                    "parameter_version": version,
+                    "warnings": [],
+                }
+                for item in self.items
+            }
+            fault_res = apply_fault_discount(zero, case.plaintiff_fault)
+            all_warnings.append(
+                "Davacı kusur oranı %100 olduğundan tazminat tutarı doğrudan 0,00 TL olarak hesaplanmıştır."
+            )
+            if case.policy_limit is not None:
+                policy_limit = round_currency(to_decimal(case.policy_limit))
+            else:
+                policy_limit = round_currency(
+                    to_decimal(active_params["sigorta_limitleri_2026"]["bedeni_zarar_magdur_basi"])
+                )
+            costs_res = calculate_costs(zero, active_params)
+            all_warnings.extend(costs_res.get("warnings", []))
+            compensation_payload: dict[str, Any] = {
+                "label": "tahmini hesap",
+                "rule_version": select_rule_version(case),
+                "disability_regulation": regulation,
+                "parameter_version": version,
+                "items": item_results,
+                "gross_total": zero,
+                "fault_discount": fault_res,
+                "net_total": zero,
+                "policy_limit": policy_limit,
+                "insurer_payable": zero,
+                "excess_over_limit": zero,
+            }
+            return AnalysisResult(
+                summary=f"Tahmini net maddi tazminat: {zero} TL (davacı kusur oranı %100; parametre sürümü: {version}). Bu bir tahmini hesaptır, hukuki tavsiye değildir.",
+                compensation=compensation_payload,
+                costs=costs_res,
+                risk={},
+                warnings=deduplicate_warnings(all_warnings),
+            )
+
         if case.disability_rate is not None and to_decimal(case.disability_rate) > Decimal(0):
             all_warnings.append(
                 f"Maluliyet oranı ({case.disability_rate}) kaza tarihine göre '{regulation}' hükümlerine uygun sağlık kurulu raporuyla belirlenmiş olmalıdır"

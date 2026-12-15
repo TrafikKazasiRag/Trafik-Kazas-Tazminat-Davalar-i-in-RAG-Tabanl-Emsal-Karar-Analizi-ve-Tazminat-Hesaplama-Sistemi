@@ -1,6 +1,7 @@
 """Analiz isteği ve sonucu."""
 from dataclasses import dataclass, field
 from datetime import date
+from decimal import Decimal, InvalidOperation
 
 GENDERS = ("E", "K")
 INCOME_BASES = ("net", "brut", "asgari", "bilinmiyor")
@@ -16,6 +17,13 @@ ACCIDENT_TYPES = (
     "diger",
 )
 FAULT_SOURCES = ("rapor", "bilinmiyor")
+ALLOWED_PLAINTIFF_FAULTS = (
+    Decimal("0"),
+    Decimal("0.25"),
+    Decimal("0.5"),
+    Decimal("0.75"),
+    Decimal("1"),
+)
 
 
 @dataclass
@@ -74,10 +82,18 @@ def validate_case(case: CaseInput) -> tuple[list[str], list[str]]:
     errors: list[str] = []
     warnings: list[str] = []
 
-    for name in ("disability_rate", "plaintiff_fault"):
-        value = getattr(case, name)
-        if value is not None and not 0 <= value <= 1:
-            errors.append(f"{name} 0 ile 1 arasında olmalı")
+    if case.disability_rate is not None and not 0 <= case.disability_rate <= 1:
+        errors.append("disability_rate 0 ile 1 arasında olmalı")
+    if case.plaintiff_fault is not None:
+        try:
+            fault_dec = Decimal(str(case.plaintiff_fault))
+        except InvalidOperation:
+            errors.append("plaintiff_fault yalnızca %0, %25, %50, %75 veya %100 (0, 0.25, 0.5, 0.75, 1) olabilir")
+        else:
+            if fault_dec not in ALLOWED_PLAINTIFF_FAULTS:
+                errors.append(
+                    "plaintiff_fault yalnızca %0, %25, %50, %75 veya %100 (0, 0.25, 0.5, 0.75, 1) olabilir"
+                )
     if case.age is not None and not 0 <= case.age <= 120:
         errors.append("age 0-120 arasında olmalı")
     for name in (

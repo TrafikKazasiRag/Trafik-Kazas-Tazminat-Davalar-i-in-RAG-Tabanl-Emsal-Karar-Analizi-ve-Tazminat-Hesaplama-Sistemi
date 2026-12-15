@@ -52,7 +52,7 @@ def _case(**kw) -> CaseInput:
     base = dict(
         narrative="Yaya olarak karşıdan karşıya geçerken araç çarptı, bacağımda kırık oluştu.",
         case_type="yaralanma", age=30, gender="E", monthly_income=30000, income_basis="net",
-        disability_rate=0.1, plaintiff_fault=0.2, accident_date=date(2024, 5, 10),
+        disability_rate=0.1, plaintiff_fault=0.25, accident_date=date(2024, 5, 10),
         calculation_date=date(2026, 12, 4),
     )
     base.update(kw)
