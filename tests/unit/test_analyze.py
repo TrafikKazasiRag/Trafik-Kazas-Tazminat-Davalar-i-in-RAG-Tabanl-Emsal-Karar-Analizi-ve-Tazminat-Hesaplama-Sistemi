@@ -34,6 +34,14 @@ VALID_PAYLOAD = {
 }
 
 
+def test_analyze_death_case_without_other_fields_returns_out_of_scope():
+    response = client.post("/api/analyze", json={"case_type": "olum"})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "kapsam_disi"
+    assert "kapsam dışı" in data["message"].lower()
+
+
 def test_analyze_empty_body_returns_422():
     response = client.post("/api/analyze", json={})
     assert response.status_code == 422
