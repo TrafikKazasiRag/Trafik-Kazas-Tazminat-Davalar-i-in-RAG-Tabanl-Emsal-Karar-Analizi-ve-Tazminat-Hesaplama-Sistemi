@@ -117,9 +117,18 @@ def get_precedent_backend() -> PrecedentBackend | None:
 
 
 def get_session_factory():
+    """Veritabanı oturum fabrikası; DATABASE_URL tanımlı değilse None (analiz yalnızca hesapla döner)."""
     from trafikrag.db.session import get_default_session_factory
 
-    return get_default_session_factory()
+    try:
+        return get_default_session_factory()
+    except RuntimeError:  # DATABASE_URL yok (ör. .env oluşturulmamış)
+        return None
+
+
+def _usable_backend(backend: PrecedentBackend | None, session_factory) -> PrecedentBackend | None:
+    """Emsal araması hem arama bileşenlerini hem karar veritabanını ister; biri yoksa kapalı sayılır."""
+    return backend if session_factory is not None else None
 
 
 def _optional_decimal(value: float | None):
@@ -191,6 +200,7 @@ def analyze_case(
     session_factory=Depends(get_session_factory),
 ) -> dict[str, Any]:
     case_input = _case_input(request)
+    backend = _usable_backend(backend, session_factory)
     return _response(request, case_input, *_run(case_input, backend, request, session_factory))
 
 
@@ -206,6 +216,7 @@ def analyze_case_stream(
     özet sırasında {"type": "prompt", "tokens_estimate"}, {"type": "thinking" | "content", "text"}, {"type": "done", ...}.
     """
     case_input = _case_input(request)
+    backend = _usable_backend(backend, session_factory)
     events: queue.Queue = queue.Queue()
 
     def worker() -> None:
