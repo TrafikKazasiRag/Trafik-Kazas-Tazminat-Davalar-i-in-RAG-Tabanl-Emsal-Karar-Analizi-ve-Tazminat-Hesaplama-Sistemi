@@ -22,7 +22,7 @@ function Highlighted({ text, pattern }) {
   if (!pattern) return text;
   return text.split(pattern).map((part, idx) =>
     idx % 2 === 1 ? (
-      <mark key={idx} data-quote className="bg-[#FFF1C2] text-[#1B2430] rounded-[2px]">
+      <mark key={idx} data-quote className="bg-[var(--highlight-bg)] text-[var(--text-primary)] rounded-[2px]">
         {part}
       </mark>
     ) : (
@@ -75,34 +75,34 @@ export default function DecisionText({ apiBaseUrl, decisionId, quotes }) {
         type="button"
         onClick={toggle}
         aria-expanded={open}
-        className="text-[#1F3A5F] underline underline-offset-2 hover:text-[#16304F]"
+        className="text-[var(--accent)] underline underline-offset-2 hover:opacity-80"
       >
         {open ? 'Karar metnini gizle' : 'Kararın tam metnini göster'}
       </button>
       {open && (
-        <div className="mt-2 border border-[#D9DEE5] rounded-[4px] bg-[#F6F7F9]">
-          {state.status === 'loading' && <p className="px-3 py-2 text-[#566070]">Karar metni yükleniyor…</p>}
-          {state.status === 'error' && <p className="px-3 py-2 text-[#4A3500]">{state.error}</p>}
+        <div className="mt-2 border border-[var(--border-default)] rounded-[4px] bg-[var(--bg-surface)]">
+          {state.status === 'loading' && <p className="px-3 py-2 text-[var(--text-secondary)]">Karar metni yükleniyor…</p>}
+          {state.status === 'error' && <p className="px-3 py-2 text-[var(--warning-text)]">{state.error}</p>}
           {state.status === 'done' && (
             <div ref={scrollRef} className="relative max-h-96 overflow-auto px-3 py-2 space-y-3">
               {pattern && (
-                <p className="text-[11px] text-[#566070]">
-                  Kartta gösterilen alıntılar metinde <mark className="bg-[#FFF1C2] rounded-[2px]">işaretlidir</mark>.
+                <p className="text-[11px] text-[var(--text-secondary)]">
+                  Kartta gösterilen alıntılar metinde <mark className="bg-[var(--highlight-bg)] text-[var(--text-primary)] rounded-[2px]">işaretlidir</mark>.
                 </p>
               )}
-              {sections.length === 0 && <p className="text-[#566070]">Bu kararın metni kayıtlı değil.</p>}
+              {sections.length === 0 && <p className="text-[var(--text-secondary)]">Bu kararın metni kayıtlı değil.</p>}
               {sections.map((section, idx) => (
                 <section key={idx}>
-                  <h5 className="font-serif-heading text-sm text-[#1B2430] mb-1">
+                  <h5 className="font-serif-heading text-sm text-[var(--text-primary)] mb-1">
                     {SECTION_TITLES[section.kind] || section.kind || 'Metin'}
                   </h5>
-                  <p className="whitespace-pre-wrap leading-relaxed text-[#1B2430]">
+                  <p className="whitespace-pre-wrap leading-relaxed text-[var(--text-primary)]">
                     <Highlighted text={section.text} pattern={pattern} />
                   </p>
                 </section>
               ))}
               {state.decision.source_url && (
-                <p className="text-[11px] text-[#566070]">Kaynak: {state.decision.source_url}</p>
+                <p className="text-[11px] text-[var(--text-secondary)]">Kaynak: {state.decision.source_url}</p>
               )}
             </div>
           )}

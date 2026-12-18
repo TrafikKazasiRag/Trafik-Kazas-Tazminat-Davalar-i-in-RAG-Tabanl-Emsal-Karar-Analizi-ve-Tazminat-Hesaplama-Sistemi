@@ -20,6 +20,7 @@
   --warning-border: #c98a2e;
   --warning-text: #4a3500;
   --dev-note-text: #8a5a00;
+  --highlight-bg: #fff1c2;
 }
 
 .dark {
@@ -40,6 +41,7 @@
   --warning-border: #b87d28;
   --warning-text: #f5d598;
   --dev-note-text: #e5b567;
+  --highlight-bg: #4d3f14;
 }
 
 @layer base {
