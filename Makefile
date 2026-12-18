@@ -1,6 +1,6 @@
 EXP ?= default
 
-.PHONY: install db migrate index facts run web test ingest eval
+.PHONY: install db migrate index facts run web dev test ingest eval
 
 install:
 	pip install -e ".[dev]"
@@ -22,6 +22,9 @@ run:
 
 web:
 	npm --prefix frontend run dev
+
+dev:
+	python scripts/dev.py
 
 test:
 	pytest

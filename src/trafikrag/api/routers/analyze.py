@@ -13,16 +13,17 @@ import queue
 import threading
 from typing import Any, Callable, Literal, Optional
 
+from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 from pydantic_core import to_jsonable_python
 
 from trafikrag.api.checks import input_checks
 from trafikrag.api.presentation import group_warnings
 from trafikrag.calculation.engine import CalculationEngine, deduplicate_warnings
 from trafikrag.calculation.parameters import to_decimal
-from trafikrag.domain.analysis import AnalysisResult, CaseInput
+from trafikrag.domain.analysis import ALLOWED_PLAINTIFF_FAULTS, AnalysisResult, CaseInput
 from trafikrag.services.analyze import analyze
 from trafikrag.services.precedents import PrecedentBackend, build_backend, load_corpus, present_precedents
 
@@ -42,10 +43,10 @@ CaseType = Literal["yaralanma", "olum", "hasar"]
 
 
 class AnalyzeRequest(BaseModel):
-    case_type: Optional[CaseType] = Field(default=None)
+    case_type: CaseType
     narrative: Optional[str] = Field(default=None, max_length=5000)
     accident_type: Optional[AccidentType] = Field(default=None)
-    victim_role: Optional[str] = Field(default=None)  # surucu, yolcu, yaya
+    victim_role: Optional[Literal["surucu", "yolcu", "yaya"]] = Field(default=None)
     seatbelt_or_helmet: Optional[bool] = Field(default=None)
     non_pecuniary_claim: Optional[float] = Field(default=None, ge=0.0)
     age: Optional[int] = Field(default=None, ge=0, le=120)
@@ -61,6 +62,46 @@ class AnalyzeRequest(BaseModel):
     show_thinking: bool = Field(
         default=False, description="Geliştirici: modelin düşünme (CoT) metnini akışta gönder; doğrulanmaz, süreyi uzatır"
     )
+
+    @field_validator("plaintiff_fault")
+    @classmethod
+    def _validate_plaintiff_fault_steps(cls, value: Optional[float]) -> Optional[float]:
+        if value is not None and Decimal(str(value)) not in ALLOWED_PLAINTIFF_FAULTS:
+            raise ValueError(
+                "Davacı kusur oranı yalnızca %0, %25, %50, %75 veya %100 (0, 0.25, 0.5, 0.75, 1) olabilir."
+            )
+        return value
+
+    @model_validator(mode="after")
+    def _validate_required_fields(self) -> "AnalyzeRequest":
+        # Ölümlü kazalar kapsam dışı olduğundan diğer alanlar zorunlu tutulmaz
+        if self.case_type == "olum":
+            return self
+
+        required_fields = (
+            ("accident_date", "Kaza tarihi"),
+            ("accident_type", "Kaza oluş türü"),
+            ("narrative", "Olay anlatımı"),
+            ("age", "Yaş"),
+            ("gender", "Cinsiyet"),
+            ("monthly_income", "Aylık gelir"),
+            ("income_basis", "Gelir esası"),
+            ("disability_rate", "Maluliyet oranı"),
+            ("temporary_incapacity_months", "Geçici iş göremezlik süresi"),
+            ("non_pecuniary_claim", "Manevi tazminat talebi"),
+            ("victim_role", "Kazadaki konum"),
+            ("plaintiff_fault", "Davacı kusur oranı"),
+        )
+        missing: list[str] = []
+        for attr, label in required_fields:
+            val = getattr(self, attr)
+            if val is None or (isinstance(val, str) and not val.strip()):
+                missing.append(label)
+        if self.victim_role != "yaya" and self.seatbelt_or_helmet is None:
+            missing.append("Emniyet kemeri / kask")
+        if missing:
+            raise ValueError(f"Hesaplama için zorunlu alanlar boş bırakılamaz: {', '.join(missing)}.")
+        return self
 
 
 @lru_cache(maxsize=1)
@@ -215,8 +256,6 @@ def _response(
     costs = dict(result.costs or {})
     warnings = deduplicate_warnings(list(result.warnings or []) + extra_warnings)
     errors = list(comp.get("errors") or [])
-    if request.age is None and case_input.case_type != "olum" and "Kaza anındaki yaş girilmedi." not in warnings:
-        warnings.append("Kaza anındaki yaş girilmedi.")
     if case_input.case_type != "olum":
         # girdi kontrolleri listenin başına: kullanıcının önce bunları görmesi gerekir
         warnings[:0] = input_checks(

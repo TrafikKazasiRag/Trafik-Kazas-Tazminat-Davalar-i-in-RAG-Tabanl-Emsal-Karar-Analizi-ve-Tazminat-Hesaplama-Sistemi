@@ -82,8 +82,10 @@ def client(monkeypatch):
 
 PAYLOAD = {
     "case_type": "yaralanma", "narrative": "Yaya olarak geçerken araç çarptı.",
+    "accident_type": "yaya_carpmasi", "victim_role": "yaya", "seatbelt_or_helmet": None,
+    "non_pecuniary_claim": 0, "temporary_incapacity_months": 2,
     "age": 30, "gender": "E", "monthly_income": 30000, "income_basis": "net",
-    "disability_rate": 0.1, "plaintiff_fault": 0.2, "accident_date": "2024-05-10",
+    "disability_rate": 0.1, "plaintiff_fault": 0.25, "accident_date": "2024-05-10",
 }
 
 

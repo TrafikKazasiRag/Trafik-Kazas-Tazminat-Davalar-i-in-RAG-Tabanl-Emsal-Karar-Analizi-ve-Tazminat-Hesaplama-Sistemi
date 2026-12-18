@@ -10,7 +10,19 @@ Trafik kazası tazminat davaları için RAG tabanlı emsal karar analizi ve tazm
 - Bileşenler `configs/*.yaml` ile seçilir (`src/trafikrag/bootstrap.py`). Yeni adaptör = yeni dosya + `build(cfg)` + config'de `type`.
 - Rakamlar LLM'den değil `calculation/` modülünden gelir.
 
-## Hızlı başlangıç
+## Tek terminalle hızlı başlatma
+Backend (FastAPI), Frontend (Vite), `.env` kontrolü, PostgreSQL (`docker compose`) ve Alembic migration adımlarını tek komutla başlatmak için:
+
+```bash
+python scripts/dev.py      # veya: make dev
+```
+
+İsteğe bağlı parametreler:
+- `--no-db`: Docker/PostgreSQL ve migration adımlarını atlar (yalnızca hesaplama modu).
+- `--open`: Hazır olunca tarayıcıyı otomatik açar (`http://localhost:5173`).
+- `Ctrl+C` her iki sunucuyu da temiz biçimde kapatır.
+
+## Hızlı başlangıç (adım adım)
 ```bash
 cp .env.example .env
 make install
