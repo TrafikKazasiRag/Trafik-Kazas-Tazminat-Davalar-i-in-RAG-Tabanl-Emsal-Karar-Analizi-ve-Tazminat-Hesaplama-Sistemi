@@ -8,7 +8,7 @@ from trafikrag.env import load_env_file
 
 load_env_file()  # DATABASE_URL, APP_CONFIG; router'lar içe aktarılmadan önce
 
-from trafikrag.api.routers import analyze  # noqa: E402
+from trafikrag.api.routers import analyze, decisions  # noqa: E402
 
 app = FastAPI(
     title="Trafik Kazası Tazminat RAG & Analiz API",
@@ -25,8 +25,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Router'ı ekle
+# Router'ları ekle
 app.include_router(analyze.router, prefix="/api")
+app.include_router(decisions.router, prefix="/api")
 
 
 @app.get("/api/health", tags=["System"])

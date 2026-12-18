@@ -105,7 +105,7 @@ def short_court(court: str) -> str:
     return out
 
 
-def _header_view(decision_id: str, headers: dict[str, dict]) -> dict:
+def header_view(decision_id: str, headers: dict[str, dict]) -> dict:
     header = headers.get(decision_id, {})
     return {
         "decision_id": decision_id,
@@ -121,11 +121,11 @@ def _header_view(decision_id: str, headers: dict[str, dict]) -> dict:
 def present_precedents(risk: dict, citations: list[Citation], headers: dict[str, dict]) -> dict:
     """API yanıtının emsal kısmı: künyeli emsal listesi, sonuç dağılımı ve kaynaklı özet."""
     numbered = [
-        {"number": n, **_header_view(c.decision_id, headers), "chunk_id": c.chunk_id, "quote": c.quote}
+        {"number": n, **header_view(c.decision_id, headers), "chunk_id": c.chunk_id, "quote": c.quote}
         for n, c in enumerate(citations, start=1)
     ]
     precedents = [
-        {**_header_view(row["decision_id"], headers), **{k: v for k, v in row.items() if k != "decision_id"}}
+        {**header_view(row["decision_id"], headers), **{k: v for k, v in row.items() if k != "decision_id"}}
         for row in risk.get("precedent_facts", [])
     ]
     by_number = {c["number"]: c for c in numbered}

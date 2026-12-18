@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Moon, Sun } from 'lucide-react';
 import AnalysisProgress from './AnalysisProgress';
+import DecisionText from './DecisionText';
 import { applyEvent, initialProgress, streamAnalysis } from './progressModel';
 import { useTheme } from './useTheme';
 
@@ -202,6 +203,11 @@ function PrecedentFacts({ item }) {
           </blockquote>
         </div>
       )}
+      <DecisionText
+        apiBaseUrl={API_BASE_URL}
+        decisionId={item.decision_id}
+        quotes={[item.excerpt?.text, ...Object.values(item.evidence || {})]}
+      />
     </div>
   );
 }
