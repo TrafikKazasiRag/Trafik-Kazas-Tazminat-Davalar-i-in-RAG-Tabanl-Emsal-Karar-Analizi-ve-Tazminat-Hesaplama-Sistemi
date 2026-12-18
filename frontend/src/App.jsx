@@ -30,6 +30,8 @@ const INCOME_BASIS_LABELS = {
   brut: 'Brüt Gelir',
 };
 
+const PLAINTIFF_FAULT_OPTIONS = ['0', '25', '50', '75', '100'];
+
 const RULE_VERSION_LABELS = {
   genel_sartlar_2021: 'ZMSS Genel Şartları (TRH-2010, %1,65 teknik iskonto)',
   yargitay_4hd_trh2010_progresif_rant:
@@ -422,8 +424,50 @@ export default function App() {
     }));
   };
 
+  const isDeathCase = formData.case_type === 'olum';
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    if (!isDeathCase) {
+      const requiredFields = [
+        ['accident_date', 'Kaza tarihi'],
+        ['accident_type', 'Kaza oluş türü'],
+        ['case_type', 'Dava türü'],
+        ['narrative', 'Olayın kısa anlatımı'],
+        ['age', 'Kaza tarihindeki yaş'],
+        ['gender', 'Cinsiyet'],
+        ['monthly_income', 'Aylık gelir (TL)'],
+        ['income_basis', 'Gelir esası'],
+        ['disability_rate', 'Sürekli maluliyet oranı (%)'],
+        ['temporary_incapacity_months', 'Geçici iş göremezlik (ay)'],
+        ['non_pecuniary_claim', 'Manevi tazminat talebi (TL)'],
+        ['victim_role', 'Kazadaki sıfat / konum'],
+        ['plaintiff_fault', 'Davacı kusur oranı (%)'],
+      ];
+      if (formData.victim_role !== 'yaya') {
+        requiredFields.push(['seatbelt_or_helmet', 'Emniyet kemeri / kask']);
+      }
+
+      const missingLabels = requiredFields
+        .filter(([key]) => String(formData[key] ?? '').trim() === '')
+        .map(([, label]) => label);
+
+      if (missingLabels.length > 0) {
+        setError(`Hesaplama yapılabilmesi için tüm alanlar doldurulmalıdır. Eksik alanlar: ${missingLabels.join(', ')}.`);
+        setResult(null);
+        setProgress(null);
+        return;
+      }
+
+      if (!PLAINTIFF_FAULT_OPTIONS.includes(String(formData.plaintiff_fault))) {
+        setError('Davacı kusur oranı yalnızca 0, 25, 50, 75 veya 100 olabilir.');
+        setResult(null);
+        setProgress(null);
+        return;
+      }
+    }
+
     setLoading(true);
     setError(null);
     setResult(null);
@@ -625,8 +669,8 @@ export default function App() {
                 Sistem <strong className="text-[var(--text-primary)] font-medium">dava açma tavsiyesi veya kazanma olasılığı üretmez</strong>; sonuçlar resmi bilirkişi raporu yerine geçmez.
               </li>
               <li>
-                Boş bırakılan alanlar için sistem tarafından gizli varsayılan değer atanmaz; eksik
-                veriler hesaplama özetinde uyarı olarak listelenir.
+                Hesaplama yapılabilmesi için formdaki tüm alanların eksiksiz doldurulması
+                zorunludur; davacı kusur oranı yalnızca %0, %25, %50, %75 veya %100 olarak seçilir.
               </li>
             </ul>
           </section>
@@ -643,8 +687,7 @@ export default function App() {
                 Hesaplama Parametreleri
               </h1>
               <p className="text-xs text-[var(--text-secondary)] mt-1">
-                Bilinen verileri ilgili alanlara giriniz. Boş bırakılan alanlar varsayılan değerle
-                doldurulmaz.
+                Hesaplama yapılabilmesi için tüm alanların eksiksiz doldurulması zorunludur.
               </p>
             </div>
 
@@ -669,6 +712,7 @@ export default function App() {
                       id="accident_date"
                       type="date"
                       name="accident_date"
+                      required={!isDeathCase}
                       value={formData.accident_date}
                       onChange={handleChange}
                       className="w-full bg-[var(--bg-input)] border border-[var(--border-default)] rounded-[4px] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] tabular-nums"
@@ -688,6 +732,7 @@ export default function App() {
                     <select
                       id="accident_type"
                       name="accident_type"
+                      required={!isDeathCase}
                       value={formData.accident_type}
                       onChange={handleChange}
                       className="w-full bg-[var(--bg-input)] border border-[var(--border-default)] rounded-[4px] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
@@ -712,6 +757,7 @@ export default function App() {
                     <select
                       id="case_type"
                       name="case_type"
+                      required
                       value={formData.case_type}
                       onChange={handleChange}
                       className="w-full bg-[var(--bg-input)] border border-[var(--border-default)] rounded-[4px] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
@@ -721,6 +767,13 @@ export default function App() {
                     </select>
                   </div>
                 </div>
+                {isDeathCase && (
+                  <div className="bg-[var(--warning-bg)] border border-[var(--warning-border)] rounded-[4px] p-3 text-xs text-[var(--warning-text)]">
+                    Ölümlü trafik kazaları (destekten yoksun kalma tazminatı) bu sürümde kapsam dışıdır.
+                    Diğer alanları doldurmadan devam edebilir veya yaralanmalı kaza seçerek hesaplama
+                    yapabilirsiniz.
+                  </div>
+                )}
                 <div>
                   <label htmlFor="narrative" className="block text-sm font-medium text-[var(--text-primary)]">
                     Olayın kısa anlatımı
@@ -734,6 +787,7 @@ export default function App() {
                     name="narrative"
                     rows={4}
                     maxLength={5000}
+                    required={!isDeathCase}
                     value={formData.narrative}
                     onChange={handleChange}
                     className="w-full bg-[var(--bg-input)] border border-[var(--border-default)] rounded-[4px] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
@@ -787,6 +841,7 @@ export default function App() {
                       name="age"
                       min="0"
                       max="120"
+                      required={!isDeathCase}
                       value={formData.age}
                       onChange={handleChange}
                       className="w-full bg-[var(--bg-input)] border border-[var(--border-default)] rounded-[4px] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] tabular-nums"
@@ -803,6 +858,7 @@ export default function App() {
                     <select
                       id="gender"
                       name="gender"
+                      required={!isDeathCase}
                       value={formData.gender}
                       onChange={handleChange}
                       className="w-full bg-[var(--bg-input)] border border-[var(--border-default)] rounded-[4px] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
@@ -821,7 +877,7 @@ export default function App() {
                       Aylık gelir (TL)
                     </label>
                     <p className="text-xs text-[var(--text-secondary)] mt-0.5 mb-1.5">
-                      Belgelenebilir aylık kazanç tutarı. Belirtilmezse uyarı verilir.
+                      Belgelenebilir aylık kazanç tutarı.
                     </p>
                     <input
                       id="monthly_income"
@@ -829,6 +885,7 @@ export default function App() {
                       name="monthly_income"
                       min="0"
                       step="0.01"
+                      required={!isDeathCase}
                       value={formData.monthly_income}
                       onChange={handleChange}
                       className="w-full bg-[var(--bg-input)] border border-[var(--border-default)] rounded-[4px] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] tabular-nums"
@@ -848,6 +905,7 @@ export default function App() {
                     <select
                       id="income_basis"
                       name="income_basis"
+                      required={!isDeathCase}
                       value={formData.income_basis}
                       onChange={handleChange}
                       className="w-full bg-[var(--bg-input)] border border-[var(--border-default)] rounded-[4px] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
@@ -883,6 +941,7 @@ export default function App() {
                       min="0"
                       max="100"
                       step="0.1"
+                      required={!isDeathCase}
                       value={formData.disability_rate}
                       onChange={handleChange}
                       className="w-full bg-[var(--bg-input)] border border-[var(--border-default)] rounded-[4px] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] tabular-nums"
@@ -906,6 +965,7 @@ export default function App() {
                       min="0"
                       max="120"
                       step="0.5"
+                      required={!isDeathCase}
                       value={formData.temporary_incapacity_months}
                       onChange={handleChange}
                       className="w-full bg-[var(--bg-input)] border border-[var(--border-default)] rounded-[4px] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] tabular-nums"
@@ -920,7 +980,7 @@ export default function App() {
                       Manevi tazminat talebi (TL)
                     </label>
                     <p className="text-xs text-[var(--text-secondary)] mt-0.5 mb-1.5">
-                      Varsa talep edilen manevi tazminat tutarı (opsiyonel).
+                      Talep edilen manevi tazminat tutarı (talep yoksa 0 giriniz).
                     </p>
                     <input
                       id="non_pecuniary_claim"
@@ -928,6 +988,7 @@ export default function App() {
                       name="non_pecuniary_claim"
                       min="0"
                       step="0.01"
+                      required={!isDeathCase}
                       value={formData.non_pecuniary_claim}
                       onChange={handleChange}
                       className="w-full bg-[var(--bg-input)] border border-[var(--border-default)] rounded-[4px] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] tabular-nums"
@@ -955,6 +1016,7 @@ export default function App() {
                     <select
                       id="victim_role"
                       name="victim_role"
+                      required={!isDeathCase}
                       value={formData.victim_role}
                       onChange={handleChange}
                       className="w-full bg-[var(--bg-input)] border border-[var(--border-default)] rounded-[4px] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
@@ -974,19 +1036,23 @@ export default function App() {
                       Davacı kusur oranı (%)
                     </label>
                     <p className="text-xs text-[var(--text-secondary)] mt-0.5 mb-1.5">
-                      Zarar görenin kazadaki kendi kusur yüzdesi (0–100).
+                      Zarar görenin kazadaki kendi kusur yüzdesi (yalnızca 0, 25, 50, 75 veya 100).
                     </p>
-                    <input
+                    <select
                       id="plaintiff_fault"
-                      type="number"
                       name="plaintiff_fault"
-                      min="0"
-                      max="100"
-                      step="1"
+                      required={!isDeathCase}
                       value={formData.plaintiff_fault}
                       onChange={handleChange}
                       className="w-full bg-[var(--bg-input)] border border-[var(--border-default)] rounded-[4px] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] tabular-nums"
-                    />
+                    >
+                      <option value="">Seçiniz</option>
+                      {PLAINTIFF_FAULT_OPTIONS.map((rate) => (
+                        <option key={rate} value={rate}>
+                          %{rate}
+                        </option>
+                      ))}
+                    </select>
                   </div>
 
                   {formData.victim_role !== 'yaya' && (
@@ -1003,11 +1069,12 @@ export default function App() {
                       <select
                         id="seatbelt_or_helmet"
                         name="seatbelt_or_helmet"
+                        required={!isDeathCase}
                         value={formData.seatbelt_or_helmet}
                         onChange={handleChange}
                         className="w-full bg-[var(--bg-input)] border border-[var(--border-default)] rounded-[4px] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
                       >
-                        <option value="">Belirtilmedi</option>
+                        <option value="">Seçiniz</option>
                         <option value="true">Takılıydı</option>
                         <option value="false">Takılı Değildi</option>
                       </select>

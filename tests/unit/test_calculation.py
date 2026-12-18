@@ -456,8 +456,13 @@ def test_engine_edge_cases_zero_and_full_rates():
         calculation_date=date(2026, 5, 1),
     )
     res_full_fault = engine.calculate(case_full_fault)
-    assert res_full_fault.compensation["gross_total"] > Decimal("0.00")
+    assert res_full_fault.compensation["gross_total"] == Decimal("0.00")
     assert res_full_fault.compensation["net_total"] == Decimal("0.00")
+    assert all(
+        item["amount"] == Decimal("0.00")
+        for item in res_full_fault.compensation["items"].values()
+    )
+    assert any("%100" in w for w in res_full_fault.warnings)
 
 
 def test_engine_policy_limit_cap():
@@ -613,7 +618,7 @@ def test_calculate_top_level_entry_point_and_deduplicate_warnings():
         disability_rate=0.10,
         temporary_incapacity_months=2.0,
         treatment_costs=10000.0,
-        plaintiff_fault=0.30,
+        plaintiff_fault=0.25,
         accident_date=date(2025, 1, 1),
         calculation_date=date(2026, 1, 1),
         policy_date=date(2024, 6, 1),
