@@ -2,7 +2,7 @@
 from collections.abc import Generator
 from functools import lru_cache
 
-from fastapi import Depends
+from fastapi import Depends, HTTPException
 from sqlalchemy.orm import Session, sessionmaker
 
 from trafikrag.db import (
@@ -19,9 +19,19 @@ def _session_factory() -> sessionmaker[Session]:
     return create_session_factory()
 
 
+VERITABANI_YOK = "Karar veritabanına şu an ulaşılamıyor."
+
+
 def get_db_session() -> Generator[Session, None, None]:
-    """Her istek için veritabanı oturumu açar ve istek bitince kapatır."""
-    session = _session_factory()()
+    """Her istek için veritabanı oturumu açar ve istek bitince kapatır.
+
+    DATABASE_URL tanımlı değilse (ör. .env oluşturulmamış) 500 yerine 503 döner.
+    """
+    try:
+        factory = _session_factory()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=VERITABANI_YOK) from exc
+    session = factory()
     try:
         yield session
     finally:

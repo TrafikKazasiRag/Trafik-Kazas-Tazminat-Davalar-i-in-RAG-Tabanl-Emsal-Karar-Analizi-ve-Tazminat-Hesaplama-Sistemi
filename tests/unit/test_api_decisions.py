@@ -118,3 +118,20 @@ def test_database_unavailable_returns_503(client):
         response = c.get(path)
         assert response.status_code == 503
         assert response.json()["detail"] == VERITABANI_YOK
+
+
+def test_missing_database_url_returns_503_not_500(monkeypatch):
+    """DATABASE_URL yoksa (ör. .env oluşturulmamış) bağımlılık 500 yerine 503 döner."""
+    from trafikrag.api import deps
+
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    deps._session_factory.cache_clear()
+    app.dependency_overrides.clear()
+    try:
+        c = TestClient(app, raise_server_exceptions=False)
+        for path in ("/api/decisions", "/api/decisions/karar_1"):
+            response = c.get(path)
+            assert response.status_code == 503, path
+            assert response.json()["detail"] == VERITABANI_YOK
+    finally:
+        deps._session_factory.cache_clear()

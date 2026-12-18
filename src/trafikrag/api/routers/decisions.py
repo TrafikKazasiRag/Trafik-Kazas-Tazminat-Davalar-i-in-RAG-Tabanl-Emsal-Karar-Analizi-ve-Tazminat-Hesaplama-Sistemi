@@ -14,13 +14,12 @@ from typing import Any, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.exc import SQLAlchemyError
 
-from trafikrag.api.deps import get_decision_repo, get_facts_repo
+from trafikrag.api.deps import VERITABANI_YOK, get_decision_repo, get_facts_repo
 from trafikrag.db import DecisionRepository, FactsRepository
 from trafikrag.services.precedents import header_view
 
 router = APIRouter(prefix="/decisions", tags=["Decisions"])
 
-VERITABANI_YOK = "Karar veritabanına şu an ulaşılamıyor."
 CourtLevel = Literal["ilk_derece", "bam", "yargitay", "diger"]
 
 
