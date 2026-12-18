@@ -20,13 +20,15 @@ def test_complete_case_has_no_problems():
     assert validate_case(case) == ([], [])
 
 
-def test_plaintiff_fault_only_allows_quarter_steps():
-    for valid in (0.0, 0.25, 0.5, 0.75, 1.0):
+def test_plaintiff_fault_allows_whole_percentages():
+    # bilirkişi raporlarında sık görülen oranlar dahil her tam sayı yüzde geçerlidir
+    for valid in (0.0, 0.1, 0.15, 0.2, 0.25, 0.3, 0.07, 0.29, 0.5, 0.7, 0.85, 0.99, 1.0):
         errors, _ = validate_case(CaseInput(plaintiff_fault=valid))
-        assert errors == []
-    for invalid in (0.1, 0.3, 0.6, 0.99, -0.25, 1.25):
+        assert errors == [], valid
+    # aralık dışı ve küsuratlı yüzdeler hatadır
+    for invalid in (-0.25, 1.25, 0.125, 0.333):
         errors, _ = validate_case(CaseInput(plaintiff_fault=invalid))
-        assert any("plaintiff_fault" in e for e in errors)
+        assert any("plaintiff_fault" in e for e in errors), invalid
 
 
 def test_invalid_values_are_errors():

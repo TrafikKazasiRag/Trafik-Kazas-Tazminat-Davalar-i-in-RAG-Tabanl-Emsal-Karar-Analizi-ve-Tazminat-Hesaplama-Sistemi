@@ -1,4 +1,6 @@
 """POST /api/analyze endpoint birim testleri."""
+from decimal import Decimal
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -60,10 +62,21 @@ def test_analyze_pedestrian_does_not_require_seatbelt():
     assert response.json()["status"] == "success"
 
 
-def test_analyze_invalid_plaintiff_fault_step_returns_422():
-    payload = {**VALID_PAYLOAD, "plaintiff_fault": 0.3}
-    response = client.post("/api/analyze", json=payload)
-    assert response.status_code == 422
+def test_analyze_fractional_plaintiff_fault_percent_returns_422():
+    for fault in (0.125, 1.5, -0.1):
+        response = client.post("/api/analyze", json={**VALID_PAYLOAD, "plaintiff_fault": fault})
+        assert response.status_code == 422, fault
+
+
+def test_analyze_accepts_report_style_fault_and_discounts_by_it():
+    """%30 kusur (bilirkişi raporlarında sık): kabul edilir ve brüt tutardan %30 indirilir."""
+    base = client.post("/api/analyze", json=VALID_PAYLOAD).json()["calculation_results"]["compensation"]
+    response = client.post("/api/analyze", json={**VALID_PAYLOAD, "plaintiff_fault": 0.3})
+    assert response.status_code == 200
+    comp = response.json()["calculation_results"]["compensation"]
+    assert comp["gross_total"] == base["gross_total"]
+    expected = (Decimal(comp["gross_total"]) * Decimal("0.7")).quantize(Decimal("0.01"))
+    assert abs(Decimal(comp["net_total"]) - expected) <= Decimal("0.01")
 
 
 def test_analyze_full_plaintiff_fault_returns_zero_directly():

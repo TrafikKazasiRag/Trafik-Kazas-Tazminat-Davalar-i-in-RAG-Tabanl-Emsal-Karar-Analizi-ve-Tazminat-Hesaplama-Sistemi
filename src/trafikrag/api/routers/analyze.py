@@ -13,7 +13,6 @@ import queue
 import threading
 from typing import Any, Callable, Literal, Optional
 
-from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -23,7 +22,7 @@ from trafikrag.api.checks import input_checks
 from trafikrag.api.presentation import group_warnings
 from trafikrag.calculation.engine import CalculationEngine, deduplicate_warnings
 from trafikrag.calculation.parameters import to_decimal
-from trafikrag.domain.analysis import ALLOWED_PLAINTIFF_FAULTS, AnalysisResult, CaseInput
+from trafikrag.domain.analysis import AnalysisResult, CaseInput, is_valid_plaintiff_fault
 from trafikrag.services.analyze import analyze
 from trafikrag.services.precedents import PrecedentBackend, build_backend, load_corpus, present_precedents
 
@@ -65,11 +64,9 @@ class AnalyzeRequest(BaseModel):
 
     @field_validator("plaintiff_fault")
     @classmethod
-    def _validate_plaintiff_fault_steps(cls, value: Optional[float]) -> Optional[float]:
-        if value is not None and Decimal(str(value)) not in ALLOWED_PLAINTIFF_FAULTS:
-            raise ValueError(
-                "Davacı kusur oranı yalnızca %0, %25, %50, %75 veya %100 (0, 0.25, 0.5, 0.75, 1) olabilir."
-            )
+    def _validate_plaintiff_fault(cls, value: Optional[float]) -> Optional[float]:
+        if value is not None and not is_valid_plaintiff_fault(value):
+            raise ValueError("Davacı kusur oranı %0 ile %100 arasında tam sayı olmalıdır (ör. 0.3 = %30).")
         return value
 
     @model_validator(mode="after")
