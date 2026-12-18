@@ -30,7 +30,6 @@ const INCOME_BASIS_LABELS = {
   brut: 'Brüt Gelir',
 };
 
-const PLAINTIFF_FAULT_OPTIONS = ['0', '25', '50', '75', '100'];
 
 const RULE_VERSION_LABELS = {
   genel_sartlar_2021: 'ZMSS Genel Şartları (TRH-2010, %1,65 teknik iskonto)',
@@ -460,8 +459,9 @@ export default function App() {
         return;
       }
 
-      if (!PLAINTIFF_FAULT_OPTIONS.includes(String(formData.plaintiff_fault))) {
-        setError('Davacı kusur oranı yalnızca 0, 25, 50, 75 veya 100 olabilir.');
+      const fault = Number(formData.plaintiff_fault);
+      if (!Number.isInteger(fault) || fault < 0 || fault > 100) {
+        setError('Davacı kusur oranı 0 ile 100 arasında tam sayı olmalıdır (ör. 30).');
         setResult(null);
         setProgress(null);
         return;
@@ -670,7 +670,7 @@ export default function App() {
               </li>
               <li>
                 Hesaplama yapılabilmesi için formdaki tüm alanların eksiksiz doldurulması
-                zorunludur; davacı kusur oranı yalnızca %0, %25, %50, %75 veya %100 olarak seçilir.
+                zorunludur; davacı kusur oranı bilirkişi raporundaki gibi 0–100 arası tam sayı olarak girilir.
               </li>
             </ul>
           </section>
@@ -1036,23 +1036,21 @@ export default function App() {
                       Davacı kusur oranı (%)
                     </label>
                     <p className="text-xs text-[var(--text-secondary)] mt-0.5 mb-1.5">
-                      Zarar görenin kazadaki kendi kusur yüzdesi (yalnızca 0, 25, 50, 75 veya 100).
+                      Zarar görenin kazadaki kendi kusur yüzdesi; bilirkişi raporundaki oran (0–100, ör. 30).
                     </p>
-                    <select
+                    <input
                       id="plaintiff_fault"
+                      type="number"
                       name="plaintiff_fault"
+                      min="0"
+                      max="100"
+                      step="1"
+                      inputMode="numeric"
                       required={!isDeathCase}
                       value={formData.plaintiff_fault}
                       onChange={handleChange}
                       className="w-full bg-[var(--bg-input)] border border-[var(--border-default)] rounded-[4px] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)] tabular-nums"
-                    >
-                      <option value="">Seçiniz</option>
-                      {PLAINTIFF_FAULT_OPTIONS.map((rate) => (
-                        <option key={rate} value={rate}>
-                          %{rate}
-                        </option>
-                      ))}
-                    </select>
+                    />
                   </div>
 
                   {formData.victim_role !== 'yaya' && (

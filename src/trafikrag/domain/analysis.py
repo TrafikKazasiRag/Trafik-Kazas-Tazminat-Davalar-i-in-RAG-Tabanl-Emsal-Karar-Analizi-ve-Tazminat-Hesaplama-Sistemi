@@ -17,13 +17,20 @@ ACCIDENT_TYPES = (
     "diger",
 )
 FAULT_SOURCES = ("rapor", "bilinmiyor")
-ALLOWED_PLAINTIFF_FAULTS = (
-    Decimal("0"),
-    Decimal("0.25"),
-    Decimal("0.5"),
-    Decimal("0.75"),
-    Decimal("1"),
-)
+PLAINTIFF_FAULT_RULE = "0 ile 1 arasında, tam sayı yüzde olmalı (ör. 0.3 = %30)"
+
+
+def is_valid_plaintiff_fault(value) -> bool:
+    """Davacı kusur oranı 0-1 arasında ve tam sayı yüzde mi (%0, %1, ..., %100)?
+
+    Bilirkişi raporları kusuru tam sayı yüzdeyle verir (%30/%70, %20/%80, %15/%85 sık görülür);
+    0,25'lik adım kısıtı bu oranları dışarıda bırakıyordu.
+    """
+    try:
+        dec = Decimal(str(value))
+    except (InvalidOperation, ValueError):
+        return False
+    return Decimal(0) <= dec <= Decimal(1) and (dec * 100) % 1 == 0
 
 
 @dataclass
@@ -84,16 +91,8 @@ def validate_case(case: CaseInput) -> tuple[list[str], list[str]]:
 
     if case.disability_rate is not None and not 0 <= case.disability_rate <= 1:
         errors.append("disability_rate 0 ile 1 arasında olmalı")
-    if case.plaintiff_fault is not None:
-        try:
-            fault_dec = Decimal(str(case.plaintiff_fault))
-        except InvalidOperation:
-            errors.append("plaintiff_fault yalnızca %0, %25, %50, %75 veya %100 (0, 0.25, 0.5, 0.75, 1) olabilir")
-        else:
-            if fault_dec not in ALLOWED_PLAINTIFF_FAULTS:
-                errors.append(
-                    "plaintiff_fault yalnızca %0, %25, %50, %75 veya %100 (0, 0.25, 0.5, 0.75, 1) olabilir"
-                )
+    if case.plaintiff_fault is not None and not is_valid_plaintiff_fault(case.plaintiff_fault):
+        errors.append(f"plaintiff_fault {PLAINTIFF_FAULT_RULE}")
     if case.age is not None and not 0 <= case.age <= 120:
         errors.append("age 0-120 arasında olmalı")
     for name in (
