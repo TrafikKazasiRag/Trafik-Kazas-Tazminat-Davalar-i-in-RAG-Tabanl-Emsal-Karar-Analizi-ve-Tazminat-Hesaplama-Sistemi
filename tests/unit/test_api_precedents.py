@@ -227,3 +227,27 @@ def test_short_court_abbreviates_known_names():
     assert short_court("İstanbul Bölge Adliye Mahkemesi 9. Hukuk Dairesi") == "İstanbul BAM 9. HD"
     assert short_court("Bakırköy 7. Asliye Ticaret Mahkemesi") == "Bakırköy 7. ATM"
     assert short_court("Ankara 2. Sulh Hukuk Mahkemesi") == "Ankara 2. Sulh Hukuk Mahkemesi"
+
+
+def test_missing_database_url_falls_back_to_calculation(client, monkeypatch):
+    """DATABASE_URL yoksa (ör. .env oluşturulmamış) emsal tarafı kapalı sayılır; 500 yerine yalnızca hesap."""
+    from trafikrag.db.session import get_default_session_factory
+
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    get_default_session_factory.cache_clear()
+    try:
+        assert get_session_factory() is None
+    finally:
+        get_default_session_factory.cache_clear()
+
+    llm = FakeLLM()
+    _use(PrecedentBackend(retriever=FakeRetriever(), llm=llm))
+    app.dependency_overrides[get_session_factory] = lambda: None
+    data = client.post("/api/analyze", json=PAYLOAD).json()
+    assert data["status"] == "success"
+    assert data["precedent_analysis"] is None
+    assert EMSAL_KAPALI_UYARI in data["calculation_results"]["warnings"]
+    events = _events(client, PAYLOAD)
+    assert [s["key"] for s in events[0]["stages"]] == ["hesap"]
+    assert events[-1]["type"] == "result"
+    assert llm.calls == 0
