@@ -52,20 +52,10 @@ def high_income_warning(monthly_income: Decimal | None, income_basis: str | None
             "kaydı, vergi beyannamesi) arar; belgelenemeyen gelir için asgari ücret esas alınabilir.")
 
 
-def narrative_fault_note(narrative: str | None, plaintiff_fault: Decimal | None) -> str | None:
-    if not (narrative or "").strip() or plaintiff_fault is not None:
-        return None
-    return ("Olay anlatımı tutarı değiştirmez; yalnızca benzer kararları bulmak için kullanılır. Anlatımdaki "
-            "kusur durumu hesaba yansıması için kusur oranı ayrıca girilmelidir; kesin oranları bilirkişi "
-            "raporu belirler.")
-
-
 def input_checks(*, victim_role: str | None, age: int | None, monthly_income: Decimal | None,
-                 income_basis: str | None, narrative: str | None, plaintiff_fault: Decimal | None,
-                 params: dict | None = None) -> list[str]:
+                 income_basis: str | None, params: dict | None = None) -> list[str]:
     checks = [
         driver_age_warning(victim_role, age),
         high_income_warning(monthly_income, income_basis, params),
-        narrative_fault_note(narrative, plaintiff_fault),
     ]
     return [c for c in checks if c]
