@@ -268,8 +268,7 @@ def _response(
         # girdi kontrolleri listenin başına: kullanıcının önce bunları görmesi gerekir
         warnings[:0] = input_checks(
             victim_role=request.victim_role, age=case_input.age, monthly_income=case_input.monthly_income,
-            income_basis=case_input.income_basis, narrative=case_input.narrative,
-            plaintiff_fault=case_input.plaintiff_fault,
+            income_basis=case_input.income_basis,
         )
 
     has_errors = len(errors) > 0

@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from trafikrag.api.checks import driver_age_warning, high_income_warning, input_checks, narrative_fault_note
+from trafikrag.api.checks import driver_age_warning, high_income_warning, input_checks
 from trafikrag.api.presentation import plain
 
 PARAMS = {"asgari_ucret": {"net": "28075.50", "brut": "33030.00"}}
@@ -28,16 +28,10 @@ def test_high_income_warning_threshold():
     assert high_income_warning(Decimal(150000), "asgari", PARAMS) is None
 
 
-def test_narrative_note_only_without_fault():
-    assert narrative_fault_note("Diğer sürücü ters yöne girdi.", None) is not None
-    assert narrative_fault_note("Diğer sürücü ters yöne girdi.", Decimal("0.2")) is None
-    assert narrative_fault_note("", None) is None
-
-
 def test_input_checks_collects_all():
     out = input_checks(victim_role="surucu", age=17, monthly_income=Decimal(150000), income_basis="net",
-                       narrative="ters yön", plaintiff_fault=None, params=PARAMS)
-    assert len(out) == 3
+                       params=PARAMS)
+    assert len(out) == 2
 
 
 def test_limit_warning_plain():
