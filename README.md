@@ -4,6 +4,14 @@ Trafik kazası tazminat davaları için RAG tabanlı emsal karar analizi ve tazm
 
 > Bu uygulama hukuki danışmanlık değildir. Sadece tahmin yürütüp bilgi vermek amacıyla oluşturulmuştur.
 
+## Teknolojiler
+- **API:** FastAPI + Uvicorn (Python ≥ 3.11). Etkileşimli doküman: `http://127.0.0.1:8000/docs`
+- **Veritabanı:** PostgreSQL 16 + pgvector (`docker compose`), SQLAlchemy ve Alembic
+- **Emsal araması:** bge-m3 gömme (vektör) ve PostgreSQL tam metin araması, RRF ile birleştirilir
+- **Dil modeli:** yerel Ollama (qwen3:8b); yalnızca kaynaklı özet için, tutar üretmez
+- **Ön yüz:** React + Vite + Tailwind CSS (aydınlık/karanlık tema)
+- **Hesap motoru:** `Decimal` ile deterministik hesap (TRH-2010/TRFH-2020, ZMSS Genel Şartları, Yargıtay yöntemi, harç, AAÜT)
+
 ## Mimari ilkeleri
 - Bağımlılık yönü: `api -> services -> ports <- adapters`; `domain` hiçbir şeye bağımlı değil.
 - Değişebilecek her bileşen (`embedder`, `vector_store`, `reranker`, `llm`, `chunker`) `ports/` altında bir arayüz, `adapters/` altında bir uygulamadır.
@@ -29,7 +37,7 @@ make install
 make db
 make migrate    # alembic upgrade head
 make run        # http://localhost:8000/api/health
-make test
+make test       # birim + entegrasyon; yalnızca birim testleri: pytest tests/unit
 ```
 
 > **Veritabanı notu:** `DATABASE_URL` tanımlıyken `python scripts/index_corpus.py` yalnızca `chunks` tablosuna değil `decisions` tablosuna da yazar. Bu yüzden indeksleme öncesinde `make migrate` (`alembic upgrade head`) çalıştırılmalıdır. Yalnızca `decisions` tablosunu doldurmak için `--decisions-only` kullanılabilir.
@@ -48,10 +56,31 @@ cd frontend && npm ci && cd ..
 make web                          # arayüz: http://127.0.0.1:5173
 ```
 
-- `extracted_facts` tablosu `decisions`'a bağlıdır (FK); `make facts` indekslemeden sonra çalıştırılır. Toplu çıkarım
-  (`scripts/extract_batch.py`) ilerledikçe `make facts` tekrar çalıştırılabilir.
-- Veritabanı veya Ollama yoksa `/api/analyze` yalnızca hesapla ve bir uyarıyla döner.
-- Kaynaklı özet yerel modelle 1-2 dakika sürer; istekte `"include_summary": false` ile kapatılabilir.
+- `extracted_facts` tablosu `decisions`'a bağlıdır (FK); `make facts` indekslemeden sonra çalıştırılır.
+- Kararlardan dil modeliyle kusur, maluliyet ve hükmedilen kalem çıkarımı şimdilik yalnızca örnek kararlarda yapıldı;
+  diğer kararlarda emsal kartı sonuç, ilgili kesit ve tam metinle gösterilir. Sonuç (kabul/ret) bilgisi kural tabanlıdır
+  ve 400 kararın tamamında vardır.
+- Veritabanı, `DATABASE_URL` veya Ollama yoksa `/api/analyze` yalnızca hesapla ve bir uyarıyla döner.
+- Kaynaklı özet yerel modelle yaklaşık 1,5-3,5 dakika sürer; istekte `"include_summary": false` ile kapatılabilir.
+
+## API uçları
+| Uç | Açıklama |
+|---|---|
+| `POST /api/analyze` | Tazminat hesabı, benzer kararlar, ilk derece sonuç dağılımı ve isteğe bağlı kaynaklı özet |
+| `POST /api/analyze/stream` | Aynı analiz, ilerleme olaylarıyla (NDJSON) |
+| `GET /api/decisions` | Karar künyeleri; `court_level`, `limit`, `offset` |
+| `GET /api/decisions/{id}` | Kararın bölümleri (olay, gerekçe, hüküm) ve karardan çıkarılan bilgiler |
+| `GET /api/health` | Sağlık kontrolü |
+
+## Veri
+- `data/txt_dosyalar/`: UYAP Emsal'den alınmış 400 karar metni (`karar_N.txt`); `data/dislanan/`: konu dışı kalan kararlar.
+  Toplama script'i depo kökündeki `indir.py` (Playwright).
+- `data/raw/`, `data/interim/` ve `data/eval/` Git'e girmez (ara çıktılar ve karar metninden türetilen değerlendirme soruları).
+
+## Testler ve CI
+- `pytest tests/unit`: veritabanı, Ollama veya `.env` gerekmez.
+- `tests/integration`: çalışan PostgreSQL ve `DATABASE_URL` ister; tanımlı değilse atlanır.
+- GitHub Actions (`.github/workflows/ci.yml`) her PR'da birim testlerini, ön yüz lint'ini ve derlemesini çalıştırır.
 
 ## Klasörler
-`configs/` deney ve varsayılan ayarlar · `prompts/` sürümlü prompt'lar · `data/` (Git'e girmez) · `src/trafikrag/` kod · `frontend/` saf HTML/CSS/JS + Bootstrap · `docs/` mimari raporu · `tests/`
+`configs/` deney ve varsayılan ayarlar · `prompts/` sürümlü prompt'lar · `data/` karar metinleri ve (Git dışı) ara çıktılar · `src/trafikrag/` kod · `frontend/` React + Vite ön yüz · `scripts/` indeksleme, yükleme ve geliştirme araçları · `docs/` veri hattı doğrulama notları · `tests/` birim ve entegrasyon testleri

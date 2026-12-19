@@ -1,0 +1,45 @@
+# Her PR'da ve main'e her push'ta: Python birim testleri, ön yüz lint'i ve derlemesi.
+# Veritabanı, Ollama ve .env gerekmez; entegrasyon testleri (tests/integration) çalıştırılmaz.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Python testleri
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Bağımlılıkları kur
+        run: pip install -e ".[dev]"
+      - name: Birim testleri
+        run: pytest -q tests/unit
+
+  frontend:
+    name: Ön yüz lint ve derleme
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
