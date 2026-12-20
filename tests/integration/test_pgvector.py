@@ -9,7 +9,9 @@ from trafikrag.domain.decision import Chunk
 
 pytestmark = pytest.mark.integration
 
-DIM = pgvector.EMBEDDING_DIM\nIT_IDS = ["it_d1", "it_d2", "it_d3"]\nFILTER_IDS = ["it_filter_d1", "it_filter_d2", "it_filter_d3"]
+DIM = pgvector.EMBEDDING_DIM
+IT_IDS = ["it_d1", "it_d2", "it_d3"]
+FILTER_IDS = ["it_filter_d1", "it_filter_d2", "it_filter_d3"]
 
 
 def _vec(*head: float) -> list[float]:
@@ -31,7 +33,12 @@ def store():
     conn.execute("DELETE FROM chunks WHERE id LIKE 'it_%'")
 
 
-# Dolu veritabanında gerçek kararlar sonuçları ilk top_k dışına itebilir; testler yalnızca kendi kararlarını arar.\ndef _only(decision_ids, **filters):\n    return {"decision_id": decision_ids, **filters}\n\n\ndef _mine(results):
+# Dolu veritabanında gerçek kararlar sonuçları ilk top_k dışına itebilir; testler yalnızca kendi kararlarını arar.
+def _only(decision_ids, **filters):
+    return {"decision_id": decision_ids, **filters}
+
+
+def _mine(results):
     return [r.chunk.id for r in results if r.chunk.id.startswith("it_")]
 
 
