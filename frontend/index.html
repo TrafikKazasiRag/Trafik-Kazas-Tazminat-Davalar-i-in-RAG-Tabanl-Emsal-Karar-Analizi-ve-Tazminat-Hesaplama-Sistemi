@@ -4,27 +4,561 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Trafik Kazası Tazminat Hesaplama</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231f3a5f'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='16' fill='white' font-family='Georgia,serif'%3ET%3C/text%3E%3C/svg%3E"
+    />
+
+    <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:wght@600&display=swap"
       rel="stylesheet"
     />
+
+    <!-- Bootstrap 5.3.3 & Bootstrap Icons (CDN) -->
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+      integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
+      crossorigin="anonymous"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+      rel="stylesheet"
+      integrity="sha384-XGjxtQfXaH2tnPFa9x+ruJTuLE3Aa6LhHSWRr1XeTyhezb4abCG4ccI5AkVDxqC+"
+      crossorigin="anonymous"
+    />
+
+    <!-- Özel Tema ve Stil Tanımları -->
+    <link rel="stylesheet" href="/css/styles.css" />
+
+    <!-- Sayfa yüklenmeden önce tema kırpışmasını önle -->
     <script>
       (function () {
         try {
           var saved = localStorage.getItem('theme');
           var prefersDark =
             window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-          if (saved === 'dark' || (!saved && prefersDark)) {
-            document.documentElement.classList.add('dark');
-          }
+          var isDark = saved === 'dark' || (!saved && prefersDark);
+          document.documentElement.classList.toggle('dark', isDark);
+          document.documentElement.setAttribute('data-bs-theme', isDark ? 'dark' : 'light');
         } catch (_) {}
       })();
     </script>
   </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
+  <body class="app-body d-flex flex-column min-vh-100">
+    <!-- Üst Başlık Çubuğu -->
+    <header class="app-header border-bottom no-print">
+      <div class="container app-container py-3 d-flex align-items-center justify-content-between gap-3">
+        <div>
+          <button
+            type="button"
+            id="brand-home-btn"
+            class="btn btn-link p-0 text-start text-decoration-none brand-btn"
+          >
+            <span class="font-serif-heading fs-5 app-text-primary d-block lh-sm">
+              Trafik Kazası Bedensel Zarar Hesaplama
+            </span>
+            <span class="app-text-secondary app-text-xs">
+              TRH-2010 Yaşam Tablosu, ZMSS Genel Şartları ve Yargıtay Aktüerya Esasları
+            </span>
+          </button>
+        </div>
+
+        <div class="d-flex align-items-center gap-2 flex-shrink-0">
+          <button
+            type="button"
+            id="theme-toggle-btn"
+            class="btn btn-sm app-btn-surface d-inline-flex align-items-center gap-1"
+            aria-label="Karanlık moda geç"
+            aria-pressed="false"
+            title="Karanlık moda geç"
+          >
+            <i id="theme-toggle-icon" class="bi bi-moon" aria-hidden="true"></i>
+            <span id="theme-toggle-label" class="d-none d-sm-inline">Karanlık Mod</span>
+          </button>
+
+          <button
+            type="button"
+            id="back-to-landing-btn"
+            class="btn btn-sm app-btn-surface app-text-accent d-none"
+          >
+            Giriş Sayfasına Dön
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Yazdırma / PDF Başlığı -->
+    <div class="d-none d-print-block border-bottom pb-3 mb-4">
+      <div class="d-flex align-items-baseline justify-content-between">
+        <div>
+          <h1 class="font-serif-heading h4 mb-1 app-text-primary">Hesaplama özeti (PDF)</h1>
+          <p class="app-text-xs app-text-secondary mb-0">
+            Trafik Kazası Bedensel Zarar Ön Hesaplama Dökümü
+          </p>
+        </div>
+        <div class="text-end app-text-xs app-text-secondary tabular-nums">
+          <div>Düzenleme Tarihi: <span id="print-date"></span></div>
+          <div>Dayanak: TRH-2010 / 6098 s. TBK / 2918 s. KTK</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- EKRAN 1: AÇILIŞ SAYFASI -->
+    <main id="landing-view" class="flex-grow-1 container app-container-narrow py-5 no-print">
+      <section class="pb-4 mb-5 border-bottom">
+        <h1 class="font-serif-heading h2 app-text-primary mb-3">
+          Trafik Kazası Bedensel Tazminat Ön Hesaplama Aracı
+        </h1>
+        <p class="app-text-secondary mb-4 lh-base">
+          Yaralanmalı trafik kazalarında maluliyet, geçici iş göremezlik ve yargılama gideri
+          kalemlerini aktüeryal esaslara göre hesaplayan ön değerlendirme aracıdır.
+        </p>
+        <div>
+          <button
+            type="button"
+            id="go-to-calculator-btn"
+            class="btn app-btn-primary px-4 py-2"
+          >
+            Hesaplama Formuna Geç
+          </button>
+        </div>
+      </section>
+
+      <!-- 3 Adımlı Nasıl Çalışır -->
+      <section class="mb-5">
+        <h2 class="font-serif-heading h5 app-text-primary mb-3">Nasıl çalışır?</h2>
+        <div class="row g-3">
+          <div class="col-12 col-sm-4">
+            <div class="app-surface-box h-100 p-3">
+              <div class="app-text-xs fw-semibold app-text-accent tabular-nums mb-1">Adım 1</div>
+              <div class="small fw-semibold app-text-primary mb-1">Olay ve Kişi Bilgileri</div>
+              <p class="app-text-xs app-text-secondary mb-0 lh-base">
+                Kaza tarihi, mağdurun yaşı, cinsiyeti, gelir durumu ve kusur oranı forma girilir.
+              </p>
+            </div>
+          </div>
+          <div class="col-12 col-sm-4">
+            <div class="app-surface-box h-100 p-3">
+              <div class="app-text-xs fw-semibold app-text-accent tabular-nums mb-1">Adım 2</div>
+              <div class="small fw-semibold app-text-primary mb-1">Aktüeryal Hesaplama</div>
+              <p class="app-text-xs app-text-secondary mb-0 lh-base">
+                TRH-2010 bakiye ömür tablosu, ZMSS Genel Şartları ve Yargıtay esaslarıyla zarar
+                kalemleri hesaplanır.
+              </p>
+            </div>
+          </div>
+          <div class="col-12 col-sm-4">
+            <div class="app-surface-box h-100 p-3">
+              <div class="app-text-xs fw-semibold app-text-accent tabular-nums mb-1">Adım 3</div>
+              <div class="small fw-semibold app-text-primary mb-1">Kalem Dökümü ve Özet</div>
+              <p class="app-text-xs app-text-secondary mb-0 lh-base">
+                Tazminat kalemleri, harç tutarları ve yasal dayanaklar tablo halinde görüntülenir.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Kapsam ve Sınırlar -->
+      <section class="app-surface-box p-4">
+        <h2 class="font-serif-heading h6 app-text-primary mb-2">Kapsam ve sınırlar</h2>
+        <ul class="app-text-secondary small ps-3 mb-0 lh-base d-flex flex-column gap-2">
+          <li>
+            Bu araç yalnızca <strong class="app-text-primary fw-medium">yaralanmalı (bedensel zarar)</strong>
+            trafik kazaları için ön hesaplama yapar;
+            <strong class="app-text-primary fw-medium">ölümlü kazalar ve destekten yoksun kalma tazminatı</strong>
+            kapsam dışındadır.
+          </li>
+          <li>
+            Sistem <strong class="app-text-primary fw-medium">dava açma tavsiyesi veya kazanma olasılığı üretmez</strong>;
+            sonuçlar resmi bilirkişi raporu yerine geçmez.
+          </li>
+          <li>
+            Hesaplama yapılabilmesi için formdaki tüm alanların eksiksiz doldurulması zorunludur;
+            davacı kusur oranı bilirkişi raporundaki gibi 0–100 arası tam sayı olarak girilir.
+          </li>
+        </ul>
+      </section>
+    </main>
+
+    <!-- EKRAN 2 & 3: FORM VE SONUÇ RAPORU -->
+    <main id="calculator-view" class="flex-grow-1 container app-container py-4 d-none print-container">
+      <!-- FORM BÖLÜMÜ (4 Başlıklı Yapı) -->
+      <section class="no-print mb-4">
+        <div class="border-bottom pb-3 mb-4">
+          <h1 class="font-serif-heading h4 app-text-primary mb-1">Hesaplama Parametreleri</h1>
+          <p class="app-text-xs app-text-secondary mb-0">
+            Hesaplama yapılabilmesi için tüm alanların eksiksiz doldurulması zorunludur.
+          </p>
+        </div>
+
+        <form id="calc-form" class="d-flex flex-column gap-4" novalidate>
+          <!-- Bölüm 1: Kaza Bilgileri -->
+          <fieldset class="app-fieldset p-4">
+            <legend class="app-legend font-serif-heading fs-6 app-text-primary px-2">
+              1. Kaza Bilgileri
+            </legend>
+
+            <div class="row g-3 mb-3">
+              <div class="col-12 col-sm-6">
+                <label for="accident_date" class="form-label small fw-medium app-text-primary mb-0">
+                  Kaza tarihi
+                </label>
+                <div class="app-help-text mb-2">
+                  Olayın meydana geldiği tarih (asgari ücret ve dönem hesabı için kullanılır).
+                </div>
+                <input
+                  id="accident_date"
+                  name="accident_date"
+                  type="date"
+                  required
+                  class="form-control form-control-sm app-input tabular-nums"
+                />
+              </div>
+
+              <div class="col-12 col-sm-6">
+                <label for="accident_type" class="form-label small fw-medium app-text-primary mb-0">
+                  Kaza oluş türü
+                </label>
+                <div class="app-help-text mb-2">
+                  Kaza tespit tutanağındaki temel çarpışma veya olay sınıfı.
+                </div>
+                <select
+                  id="accident_type"
+                  name="accident_type"
+                  required
+                  class="form-select form-select-sm app-input"
+                >
+                  <option value="">Seçiniz</option>
+                  <option value="carpisma">Araçların Çarpışması</option>
+                  <option value="yaya_carpmasi">Yayaya Çarpma</option>
+                  <option value="tek_tarafli">Tek Taraflı Kaza</option>
+                  <option value="park_halindeki_arac">Park Halindeki Araca Çarpma</option>
+                  <option value="diger">Diğer</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-12 col-sm-6">
+                <label for="case_type" class="form-label small fw-medium app-text-primary mb-0">
+                  Dava türü
+                </label>
+                <div class="app-help-text mb-2">
+                  Emsal araması bu türdeki kararlarla sınırlandırılır.
+                </div>
+                <select
+                  id="case_type"
+                  name="case_type"
+                  required
+                  class="form-select form-select-sm app-input"
+                >
+                  <option value="yaralanma" selected>Yaralanmalı kaza</option>
+                  <option value="olum">Ölümlü kaza (bu sürümde kapsam dışı)</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="death-case-warning" class="app-warning-box p-3 app-text-xs mb-3 d-none">
+              Ölümlü trafik kazaları (destekten yoksun kalma tazminatı) bu sürümde kapsam dışıdır.
+              Diğer alanları doldurmadan devam edebilir veya yaralanmalı kaza seçerek hesaplama
+              yapabilirsiniz.
+            </div>
+
+            <div class="mb-3">
+              <label for="narrative" class="form-label small fw-medium app-text-primary mb-0">
+                Olayın kısa anlatımı
+              </label>
+              <div class="app-help-text mb-2">
+                Kazanın nasıl olduğu, yaralanma ve kusur durumu. Benzer kararlar bu metne göre aranır;
+                kişisel bilgi (ad, plaka, T.C. kimlik no) yazmayınız.
+              </div>
+              <textarea
+                id="narrative"
+                name="narrative"
+                rows="4"
+                maxlength="5000"
+                required
+                class="form-control form-control-sm app-input"
+              ></textarea>
+            </div>
+
+            <div class="form-check mb-2">
+              <input
+                class="form-check-input"
+                type="checkbox"
+                id="include_summary"
+                name="include_summary"
+                checked
+              />
+              <label class="form-check-label app-text-xs app-text-secondary" for="include_summary">
+                Emsallerden kaynaklı özet üret (yerel dil modeliyle bir iki dakika sürebilir; tutarlar
+                bundan etkilenmez).
+              </label>
+            </div>
+
+            <div id="dev-thinking-wrapper" class="form-check ms-3 d-none">
+              <input
+                class="form-check-input"
+                type="checkbox"
+                id="show_thinking"
+                name="show_thinking"
+              />
+              <label class="form-check-label app-text-xs app-text-secondary" for="show_thinking">
+                Geliştirici: modelin düşünme metnini göster (özeti 1-3 dakika uzatır; metin doğrulanmaz).
+              </label>
+            </div>
+          </fieldset>
+
+          <!-- Bölüm 2: Kişi ve Gelir Bilgileri -->
+          <fieldset class="app-fieldset p-4">
+            <legend class="app-legend font-serif-heading fs-6 app-text-primary px-2">
+              2. Kişi ve Gelir Bilgileri
+            </legend>
+
+            <div class="row g-3">
+              <div class="col-12 col-sm-6">
+                <label for="age" class="form-label small fw-medium app-text-primary mb-0">
+                  Kaza tarihindeki yaş
+                </label>
+                <div class="app-help-text mb-2">
+                  TRH-2010 bakiye ömür ve aktif/pasif devre süresi için tam yıl.
+                </div>
+                <input
+                  id="age"
+                  name="age"
+                  type="number"
+                  min="0"
+                  max="120"
+                  required
+                  class="form-control form-control-sm app-input tabular-nums"
+                />
+              </div>
+
+              <div class="col-12 col-sm-6">
+                <label for="gender" class="form-label small fw-medium app-text-primary mb-0">
+                  Cinsiyet
+                </label>
+                <div class="app-help-text mb-2">
+                  TRH-2010 kadın ve erkek yaşam süresi katsayıları farklıdır.
+                </div>
+                <select
+                  id="gender"
+                  name="gender"
+                  required
+                  class="form-select form-select-sm app-input"
+                >
+                  <option value="">Seçiniz</option>
+                  <option value="E">Erkek</option>
+                  <option value="K">Kadın</option>
+                </select>
+              </div>
+
+              <div class="col-12 col-sm-6">
+                <label for="monthly_income" class="form-label small fw-medium app-text-primary mb-0">
+                  Aylık gelir (TL)
+                </label>
+                <div class="app-help-text mb-2">
+                  Belgelenebilir aylık kazanç tutarı.
+                </div>
+                <input
+                  id="monthly_income"
+                  name="monthly_income"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  required
+                  class="form-control form-control-sm app-input tabular-nums"
+                />
+              </div>
+
+              <div class="col-12 col-sm-6">
+                <label for="income_basis" class="form-label small fw-medium app-text-primary mb-0">
+                  Gelir esası
+                </label>
+                <div class="app-help-text mb-2">
+                  Girilen aylık tutarın net veya brüt olma durumu.
+                </div>
+                <select
+                  id="income_basis"
+                  name="income_basis"
+                  required
+                  class="form-select form-select-sm app-input"
+                >
+                  <option value="">Seçiniz</option>
+                  <option value="net">Net Gelir</option>
+                  <option value="brut">Brüt Gelir</option>
+                </select>
+              </div>
+            </div>
+          </fieldset>
+
+          <!-- Bölüm 3: Yaralanma ve Masraf Bilgileri -->
+          <fieldset class="app-fieldset p-4">
+            <legend class="app-legend font-serif-heading fs-6 app-text-primary px-2">
+              3. Yaralanma ve Masraf Bilgileri
+            </legend>
+
+            <div class="row g-3">
+              <div class="col-12 col-sm-4">
+                <label for="disability_rate" class="form-label small fw-medium app-text-primary mb-0">
+                  Sürekli maluliyet oranı (%)
+                </label>
+                <div class="app-help-text mb-2">
+                  Sağlık kurulu raporundaki iş gücü kaybı yüzdesi (0–100).
+                </div>
+                <input
+                  id="disability_rate"
+                  name="disability_rate"
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.1"
+                  required
+                  class="form-control form-control-sm app-input tabular-nums"
+                />
+              </div>
+
+              <div class="col-12 col-sm-4">
+                <label
+                  for="temporary_incapacity_months"
+                  class="form-label small fw-medium app-text-primary mb-0"
+                >
+                  Geçici iş göremezlik (ay)
+                </label>
+                <div class="app-help-text mb-2">
+                  İyileşme süresince çalışılamayan toplam ay sayısı.
+                </div>
+                <input
+                  id="temporary_incapacity_months"
+                  name="temporary_incapacity_months"
+                  type="number"
+                  min="0"
+                  max="120"
+                  step="0.5"
+                  required
+                  class="form-control form-control-sm app-input tabular-nums"
+                />
+              </div>
+
+              <div class="col-12 col-sm-4">
+                <label
+                  for="non_pecuniary_claim"
+                  class="form-label small fw-medium app-text-primary mb-0"
+                >
+                  Manevi tazminat talebi (TL)
+                </label>
+                <div class="app-help-text mb-2">
+                  Talep edilen manevi tazminat tutarı (talep yoksa 0 giriniz).
+                </div>
+                <input
+                  id="non_pecuniary_claim"
+                  name="non_pecuniary_claim"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  required
+                  class="form-control form-control-sm app-input tabular-nums"
+                />
+              </div>
+            </div>
+          </fieldset>
+
+          <!-- Bölüm 4: Kusur ve Konum Bilgileri -->
+          <fieldset class="app-fieldset p-4">
+            <legend class="app-legend font-serif-heading fs-6 app-text-primary px-2">
+              4. Kusur ve Konum Bilgileri
+            </legend>
+
+            <div class="row g-3">
+              <div class="col-12 col-sm-4">
+                <label for="victim_role" class="form-label small fw-medium app-text-primary mb-0">
+                  Kazadaki sıfat / konum
+                </label>
+                <div class="app-help-text mb-2">
+                  Zarar görenin olay anındaki konumu (sürücü, yolcu, yaya).
+                </div>
+                <select
+                  id="victim_role"
+                  name="victim_role"
+                  required
+                  class="form-select form-select-sm app-input"
+                >
+                  <option value="">Seçiniz</option>
+                  <option value="surucu">Sürücü</option>
+                  <option value="yolcu">Yolcu (Araç İçi)</option>
+                  <option value="yaya">Yaya</option>
+                </select>
+              </div>
+
+              <div class="col-12 col-sm-4">
+                <label for="plaintiff_fault" class="form-label small fw-medium app-text-primary mb-0">
+                  Davacı kusur oranı (%)
+                </label>
+                <div class="app-help-text mb-2">
+                  Zarar görenin kazadaki kendi kusur yüzdesi; bilirkişi raporundaki oran (0–100, ör. 30).
+                </div>
+                <input
+                  id="plaintiff_fault"
+                  name="plaintiff_fault"
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="1"
+                  inputmode="numeric"
+                  required
+                  class="form-control form-control-sm app-input tabular-nums"
+                />
+              </div>
+
+              <div id="seatbelt-field-wrapper" class="col-12 col-sm-4">
+                <label
+                  for="seatbelt_or_helmet"
+                  class="form-label small fw-medium app-text-primary mb-0"
+                >
+                  Emniyet kemeri / kask
+                </label>
+                <div class="app-help-text mb-2">
+                  Kaza sırasında koruyucu ekipman kullanımı bilgisi.
+                </div>
+                <select
+                  id="seatbelt_or_helmet"
+                  name="seatbelt_or_helmet"
+                  required
+                  class="form-select form-select-sm app-input"
+                >
+                  <option value="">Seçiniz</option>
+                  <option value="true">Takılıydı</option>
+                  <option value="false">Takılı Değildi</option>
+                </select>
+              </div>
+            </div>
+          </fieldset>
+
+          <div class="d-flex justify-content-end pt-1">
+            <button type="submit" id="submit-btn" class="btn app-btn-primary px-4 py-2">
+              Tazminat Hesapla
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- CANLI ANALİZ İLERLEME BÖLÜMÜ -->
+      <div id="progress-container" class="mb-4 no-print d-none"></div>
+
+      <!-- HATA MESAJI -->
+      <div id="error-container" class="app-warning-box p-3 small mb-4 no-print d-none" role="alert">
+        <strong class="fw-semibold">İşlem Hatası:</strong> <span id="error-message"></span>
+      </div>
+
+      <!-- SONUÇ RAPORU BÖLÜMÜ -->
+      <section id="report-container" class="pt-4 border-top d-none"></section>
+    </main>
+
+    <script type="module" src="/js/app.js"></script>
   </body>
 </html>

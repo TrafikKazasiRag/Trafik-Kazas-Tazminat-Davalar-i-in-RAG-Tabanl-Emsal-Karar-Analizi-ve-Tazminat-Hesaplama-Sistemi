@@ -1,8 +1,12 @@
-"""Tek terminal başlatıcısı (scripts/dev.py) için birim testleri."""
+"""Tek terminal başlatıcısı (scripts/dev.py) ve statik ön yüz sunumu için birim testleri."""
 from __future__ import annotations
 
 import importlib.util
 from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from trafikrag.api.main import app
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT_PATH = ROOT / "scripts" / "dev.py"
@@ -43,11 +47,10 @@ def test_parse_db_host_port() -> None:
 
 def test_build_commands_and_parse_args() -> None:
     dev = _load_dev_module()
-    args = dev.parse_args(["--no-db", "--no-reload", "--api-port", "8100", "--web-port", "5174"])
+    args = dev.parse_args(["--no-db", "--no-reload", "--api-port", "8100"])
     assert args.no_db is True
     assert args.no_reload is True
     assert args.api_port == 8100
-    assert args.web_port == 5174
 
     api_cmd = dev.build_api_command("127.0.0.1", 8100, reload=False)
     assert "uvicorn" in api_cmd
@@ -57,5 +60,23 @@ def test_build_commands_and_parse_args() -> None:
     api_cmd_reload = dev.build_api_command("127.0.0.1", 8000, reload=True)
     assert "--reload" in api_cmd_reload
 
-    web_cmd = dev.build_web_command("npm.cmd", 5174)
-    assert web_cmd == ["npm.cmd", "run", "dev", "--", "--port", "5174"]
+
+def test_fastapi_serves_bootstrap_frontend_and_api() -> None:
+    client = TestClient(app)
+
+    health = client.get("/api/health")
+    assert health.status_code == 200
+    assert health.json()["status"] == "ok"
+
+    index = client.get("/")
+    assert index.status_code == 200
+    assert "bootstrap@5.3.3" in index.text
+    assert "/js/app.js" in index.text
+
+    css = client.get("/css/styles.css")
+    assert css.status_code == 200
+    assert "--accent-solid" in css.text
+
+    js = client.get("/js/app.js")
+    assert js.status_code == 200
+    assert "streamAnalysis" in js.text

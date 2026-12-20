@@ -9,7 +9,7 @@ Trafik kazası tazminat davaları için RAG tabanlı emsal karar analizi ve tazm
 - **Veritabanı:** PostgreSQL 16 + pgvector (`docker compose`), SQLAlchemy ve Alembic
 - **Emsal araması:** bge-m3 gömme (vektör) ve PostgreSQL tam metin araması, RRF ile birleştirilir
 - **Dil modeli:** yerel Ollama (qwen3:8b); yalnızca kaynaklı özet için, tutar üretmez
-- **Ön yüz:** React + Vite + Tailwind CSS (aydınlık/karanlık tema)
+- **Ön yüz:** Saf HTML/CSS/JS + Bootstrap 5 (aydınlık/karanlık tema, FastAPI üzerinden sunulur)
 - **Hesap motoru:** `Decimal` ile deterministik hesap (TRH-2010/TRFH-2020, ZMSS Genel Şartları, Yargıtay yöntemi, harç, AAÜT)
 
 ## Mimari ilkeleri
@@ -19,7 +19,7 @@ Trafik kazası tazminat davaları için RAG tabanlı emsal karar analizi ve tazm
 - Rakamlar LLM'den değil `calculation/` modülünden gelir.
 
 ## Tek terminalle hızlı başlatma
-Backend (FastAPI), Frontend (Vite), `.env` kontrolü, PostgreSQL (`docker compose`) ve Alembic migration adımlarını tek komutla başlatmak için:
+Backend (FastAPI), saf HTML/CSS/JS + Bootstrap ön yüzü, `.env` kontrolü, PostgreSQL (`docker compose`) ve Alembic migration adımlarını tek komutla başlatmak için:
 
 ```bash
 python scripts/dev.py      # veya: make dev
@@ -27,8 +27,8 @@ python scripts/dev.py      # veya: make dev
 
 İsteğe bağlı parametreler:
 - `--no-db`: Docker/PostgreSQL ve migration adımlarını atlar (yalnızca hesaplama modu).
-- `--open`: Hazır olunca tarayıcıyı otomatik açar (`http://localhost:5173`).
-- `Ctrl+C` her iki sunucuyu da temiz biçimde kapatır.
+- `--open`: Hazır olunca tarayıcıyı otomatik açar (`http://127.0.0.1:8000`).
+- `Ctrl+C` sunucuyu temiz biçimde kapatır.
 
 ## Hızlı başlangıç (adım adım)
 ```bash
@@ -51,9 +51,7 @@ ollama pull bge-m3                # gömme modeli (1024 boyut); özet için qwen
 make db migrate                   # 5432 doluysa .env'de DB_PORT=5433 ve DATABASE_URL'de :5433
 make index                        # 400 karar -> decisions + chunks (bge-m3 ile gömme)
 make facts                        # extracted_facts: sonuç (kural tabanlı) + varsa extract_batch çıktısı
-make run                          # API: http://127.0.0.1:8000/api/analyze
-cd frontend && npm ci && cd ..
-make web                          # arayüz: http://127.0.0.1:5173
+make run                          # Arayüz: http://127.0.0.1:8000 · API: http://127.0.0.1:8000/api/analyze
 ```
 
 - `extracted_facts` tablosu `decisions`'a bağlıdır (FK); `make facts` indekslemeden sonra çalıştırılır.
@@ -80,7 +78,7 @@ make web                          # arayüz: http://127.0.0.1:5173
 ## Testler ve CI
 - `pytest tests/unit`: veritabanı, Ollama veya `.env` gerekmez.
 - `tests/integration`: çalışan PostgreSQL ve `DATABASE_URL` ister; tanımlı değilse atlanır.
-- GitHub Actions (`.github/workflows/ci.yml`) her PR'da birim testlerini, ön yüz lint'ini ve derlemesini çalıştırır.
+- GitHub Actions (`.github/workflows/ci.yml`) her PR'da birim testlerini ve ön yüz doğrulamasını çalıştırır.
 
 ## Klasörler
-`configs/` deney ve varsayılan ayarlar · `prompts/` sürümlü prompt'lar · `data/` karar metinleri ve (Git dışı) ara çıktılar · `src/trafikrag/` kod · `frontend/` React + Vite ön yüz · `scripts/` indeksleme, yükleme ve geliştirme araçları · `docs/` veri hattı doğrulama notları · `tests/` birim ve entegrasyon testleri
+`configs/` deney ve varsayılan ayarlar · `prompts/` sürümlü prompt'lar · `data/` karar metinleri ve (Git dışı) ara çıktılar · `src/trafikrag/` kod · `frontend/` saf HTML/CSS/JS + Bootstrap 5 ön yüz · `scripts/` indeksleme, yükleme ve geliştirme araçları · `docs/` veri hattı doğrulama notları · `tests/` birim ve entegrasyon testleri

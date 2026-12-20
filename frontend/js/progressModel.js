@@ -1,6 +1,6 @@
 // /api/analyze/stream olaylarından ilerleme durumu ve tahmini kalan süre.
 //
-// Tahminler ölçümlere dayanır (qwen3:8b, bu Mac): istem okuma ≈ 145 token/sn, üretim ≈ 12-17 token/sn.
+// Tahminler ölçümlere dayanır (qwen3:8b): istem okuma ≈ 145 token/sn, üretim ≈ 12-17 token/sn.
 // Üretim hızı akış sırasında ölçülen gerçek hızla güncellenir. Süreler kesin değildir; arayüzde "tahmini" yazılır.
 
 export const PROMPT_TOKENS_PER_SEC = 145;
@@ -47,15 +47,28 @@ export function applyEvent(state, event, now) {
       return { ...state, stages: event.stages.map((s) => ({ ...s, status: 'pending' })) };
     case 'stage': {
       if (event.status === 'start') {
-        const next = { ...state, stages: updateStage(state.stages, event.key, { status: 'running', startedAt: now }) };
+        const next = {
+          ...state,
+          stages: updateStage(state.stages, event.key, { status: 'running', startedAt: now }),
+        };
         if (event.key === 'ozet') next.llm = emptyLlm(now, Boolean(event.think));
         return next;
       }
       if (event.status === 'done') {
-        return { ...state, stages: updateStage(state.stages, event.key, { status: 'done', seconds: event.seconds, detail: event }) };
+        return {
+          ...state,
+          stages: updateStage(state.stages, event.key, {
+            status: 'done',
+            seconds: event.seconds,
+            detail: event,
+          }),
+        };
       }
       if (event.status === 'error') {
-        return { ...state, stages: updateStage(state.stages, event.key, { status: 'error', message: event.message }) };
+        return {
+          ...state,
+          stages: updateStage(state.stages, event.key, { status: 'error', message: event.message }),
+        };
       }
       return state;
     }
@@ -109,19 +122,23 @@ export function draftStatements(content) {
 }
 
 function llmEstimate(llm, now) {
-  // Dönüş: { fraction (0-1), remainingSec, phase }
   const promptTokens = llm.promptEstimate ?? 4000;
   const promptSec = promptTokens / PROMPT_TOKENS_PER_SEC;
   const expectedOut = EXPECTED_CONTENT_TOKENS + (llm.think ? EXPECTED_THINKING_TOKENS : 0);
   const generated = llm.thinkingTokens + llm.contentTokens;
-  const window = llm.recent;
-  const windowSec = window.length > 1 ? (window[window.length - 1] - window[0]) / 1000 : 0;
-  const rate = window.length > 20 && windowSec > 2 ? (window.length - 1) / windowSec : DEFAULT_OUTPUT_TOKENS_PER_SEC;
-  // Beklenen toplam aşamaya göre güncellenir: yazma başladıysa düşünme bitmiştir; düşünme ya da yazma
-  // beklenenden uzun sürerse beklenen büyütülür (kalan süre hiçbir zaman sıfırın altına inmez)
-  const expectedThinking = llm.contentTokens > 0
-    ? llm.thinkingTokens
-    : llm.think ? Math.max(EXPECTED_THINKING_TOKENS, llm.thinkingTokens + 200) : 0;
+  const recent = llm.recent;
+  const windowSec = recent.length > 1 ? (recent[recent.length - 1] - recent[0]) / 1000 : 0;
+  const rate =
+    recent.length > 20 && windowSec > 2
+      ? (recent.length - 1) / windowSec
+      : DEFAULT_OUTPUT_TOKENS_PER_SEC;
+
+  const expectedThinking =
+    llm.contentTokens > 0
+      ? llm.thinkingTokens
+      : llm.think
+        ? Math.max(EXPECTED_THINKING_TOKENS, llm.thinkingTokens + 200)
+        : 0;
   const expectedContent = Math.max(EXPECTED_CONTENT_TOKENS, llm.contentTokens + 100);
   const expectedTotal = expectedThinking + expectedContent;
   const promptShare = promptSec / (promptSec + expectedTotal / rate);
@@ -168,7 +185,8 @@ export function overallProgress(state, now) {
       done += w * 0.5;
       remaining += NO_LLM_SECONDS[s.key] ?? 1;
     } else if (s.key === 'ozet') {
-      remaining += 4000 / PROMPT_TOKENS_PER_SEC + EXPECTED_CONTENT_TOKENS / DEFAULT_OUTPUT_TOKENS_PER_SEC;
+      remaining +=
+        4000 / PROMPT_TOKENS_PER_SEC + EXPECTED_CONTENT_TOKENS / DEFAULT_OUTPUT_TOKENS_PER_SEC;
     } else {
       remaining += NO_LLM_SECONDS[s.key] ?? 1;
     }
@@ -195,7 +213,9 @@ export async function streamAnalysis(url, payload, onEvent, signal) {
     let detail = 'Hesaplama servisine bağlanırken bir hata oluştu.';
     try {
       const body = await response.json();
-      detail = Array.isArray(body.detail) ? body.detail.map((d) => d.msg).join(', ') : body.detail || detail;
+      detail = Array.isArray(body.detail)
+        ? body.detail.map((d) => d.msg).join(', ')
+        : body.detail || detail;
     } catch {
       // gövde JSON değil
     }
