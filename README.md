@@ -11,7 +11,7 @@ Trafik kazası tazminat davaları için RAG tabanlı emsal karar analizi ve tazm
 - Rakamlar LLM'den değil `calculation/` modülünden gelir.
 
 ## Tek terminalle hızlı başlatma
-Backend (FastAPI), Frontend (Vite), `.env` kontrolü, PostgreSQL (`docker compose`) ve Alembic migration adımlarını tek komutla başlatmak için:
+Backend (FastAPI), saf HTML/CSS/JS + Bootstrap ön yüzü, `.env` kontrolü, PostgreSQL (`docker compose`) ve Alembic migration adımlarını tek komutla başlatmak için:
 
 ```bash
 python scripts/dev.py      # veya: make dev
@@ -19,8 +19,8 @@ python scripts/dev.py      # veya: make dev
 
 İsteğe bağlı parametreler:
 - `--no-db`: Docker/PostgreSQL ve migration adımlarını atlar (yalnızca hesaplama modu).
-- `--open`: Hazır olunca tarayıcıyı otomatik açar (`http://localhost:5173`).
-- `Ctrl+C` her iki sunucuyu da temiz biçimde kapatır.
+- `--open`: Hazır olunca tarayıcıyı otomatik açar (`http://127.0.0.1:8000`).
+- `Ctrl+C` sunucuyu temiz biçimde kapatır.
 
 ## Hızlı başlangıç (adım adım)
 ```bash
@@ -43,9 +43,7 @@ ollama pull bge-m3                # gömme modeli (1024 boyut); özet için qwen
 make db migrate                   # 5432 doluysa .env'de DB_PORT=5433 ve DATABASE_URL'de :5433
 make index                        # 400 karar -> decisions + chunks (bge-m3 ile gömme)
 make facts                        # extracted_facts: sonuç (kural tabanlı) + varsa extract_batch çıktısı
-make run                          # API: http://127.0.0.1:8000/api/analyze
-cd frontend && npm ci && cd ..
-make web                          # arayüz: http://127.0.0.1:5173
+make run                          # Arayüz: http://127.0.0.1:8000 · API: http://127.0.0.1:8000/api/analyze
 ```
 
 - `extracted_facts` tablosu `decisions`'a bağlıdır (FK); `make facts` indekslemeden sonra çalıştırılır. Toplu çıkarım

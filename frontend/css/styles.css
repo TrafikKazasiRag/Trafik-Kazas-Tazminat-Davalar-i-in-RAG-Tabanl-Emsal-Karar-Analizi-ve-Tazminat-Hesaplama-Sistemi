@@ -1,0 +1,453 @@
+:root {
+  color-scheme: light;
+  --bg-page: #ffffff;
+  --bg-surface: #f6f7f9;
+  --bg-surface-hover: #ebeef3;
+  --bg-input: #ffffff;
+  --bg-progress-track: #e3e7ed;
+  --border-default: #d9dee5;
+  --text-primary: #1b2430;
+  --text-secondary: #566070;
+  --text-subtle: #8a93a0;
+  --accent: #1f3a5f;
+  --accent-solid: #1f3a5f;
+  --accent-solid-hover: #172c49;
+  --warning-bg: #fff6e5;
+  --warning-border: #c98a2e;
+  --warning-text: #4a3500;
+  --dev-note-text: #8a5a00;
+  --highlight-bg: #fff1c2;
+
+  /* Bootstrap tema değişkenleriyle hizalama */
+  --bs-body-bg: var(--bg-page);
+  --bs-body-color: var(--text-primary);
+  --bs-border-color: var(--border-default);
+}
+
+.dark {
+  color-scheme: dark;
+  --bg-page: #0f141b;
+  --bg-surface: #161d27;
+  --bg-surface-hover: #1e2836;
+  --bg-input: #111821;
+  --bg-progress-track: #263242;
+  --border-default: #2b3748;
+  --text-primary: #e8edf4;
+  --text-secondary: #9aa6b8;
+  --text-subtle: #738196;
+  --accent: #6ea0e6;
+  --accent-solid: #2b5182;
+  --accent-solid-hover: #36639e;
+  --warning-bg: #2b2212;
+  --warning-border: #b87d28;
+  --warning-text: #f5d598;
+  --dev-note-text: #e5b567;
+  --highlight-bg: #4d3f14;
+
+  --bs-body-bg: var(--bg-page);
+  --bs-body-color: var(--text-primary);
+  --bs-border-color: var(--border-default);
+}
+
+html,
+body {
+  font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+.font-serif-heading {
+  font-family: 'Source Serif 4', Georgia, serif;
+  font-weight: 600;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Genişlik sınırlayıcıları */
+.app-container {
+  max-width: 1024px;
+}
+
+.app-container-narrow {
+  max-width: 768px;
+}
+
+/* Tipografi & Renk yardımcıları */
+.app-text-primary {
+  color: var(--text-primary) !important;
+}
+
+.app-text-secondary {
+  color: var(--text-secondary) !important;
+}
+
+.app-text-subtle {
+  color: var(--text-subtle) !important;
+}
+
+.app-text-accent {
+  color: var(--accent) !important;
+}
+
+.app-text-warning {
+  color: var(--warning-text) !important;
+}
+
+.app-text-dev-note {
+  color: var(--dev-note-text) !important;
+}
+
+.app-text-xs {
+  font-size: 0.75rem;
+}
+
+.app-text-2xs {
+  font-size: 0.6875rem;
+}
+
+/* Üst çubuk ve butonlar */
+.app-header {
+  background-color: var(--bg-page);
+  border-color: var(--border-default) !important;
+}
+
+.brand-btn:hover,
+.brand-btn:focus {
+  opacity: 0.9;
+  box-shadow: none;
+}
+
+.app-btn-primary {
+  --bs-btn-color: #ffffff;
+  --bs-btn-bg: var(--accent-solid);
+  --bs-btn-border-color: var(--accent-solid);
+  --bs-btn-hover-color: #ffffff;
+  --bs-btn-hover-bg: var(--accent-solid-hover);
+  --bs-btn-hover-border-color: var(--accent-solid-hover);
+  --bs-btn-active-color: #ffffff;
+  --bs-btn-active-bg: var(--accent-solid-hover);
+  --bs-btn-active-border-color: var(--accent-solid-hover);
+  --bs-btn-disabled-color: #ffffff;
+  --bs-btn-disabled-bg: var(--accent-solid);
+  --bs-btn-disabled-border-color: var(--accent-solid);
+  border-radius: 4px;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.app-btn-surface {
+  --bs-btn-color: var(--text-primary);
+  --bs-btn-bg: var(--bg-surface);
+  --bs-btn-border-color: var(--border-default);
+  --bs-btn-hover-color: var(--text-primary);
+  --bs-btn-hover-bg: var(--bg-surface-hover);
+  --bs-btn-hover-border-color: var(--border-default);
+  --bs-btn-active-color: var(--text-primary);
+  --bs-btn-active-bg: var(--bg-surface-hover);
+  --bs-btn-active-border-color: var(--border-default);
+  color: var(--text-primary);
+  background-color: var(--bg-surface);
+  border-color: var(--border-default);
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.app-btn-surface:hover,
+.app-btn-surface:focus,
+.app-btn-surface:active {
+  color: var(--text-primary);
+  background-color: var(--bg-surface-hover);
+  border-color: var(--border-default);
+}
+
+/* Yüzeyler, kutular, form */
+.app-surface-box {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: 4px;
+}
+
+.app-card-box {
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-default);
+  border-radius: 4px;
+}
+
+.app-summary-box {
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background-color: var(--bg-page);
+}
+
+.app-warning-box {
+  background-color: var(--warning-bg);
+  border: 1px solid var(--warning-border);
+  color: var(--warning-text);
+  border-radius: 4px;
+}
+
+.app-fieldset {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: 4px;
+}
+
+.app-legend {
+  float: none;
+  width: auto;
+  margin-bottom: 0.5rem;
+}
+
+.app-help-text {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  margin-top: 0.125rem;
+}
+
+.app-input {
+  background-color: var(--bg-input);
+  border-color: var(--border-default);
+  color: var(--text-primary);
+  border-radius: 4px;
+  font-size: 0.875rem;
+}
+
+.form-control.app-input {
+  padding: 0.45rem 0.75rem;
+}
+
+.form-select.app-input {
+  padding-top: 0.45rem;
+  padding-bottom: 0.45rem;
+  padding-left: 0.75rem;
+  padding-right: 2.25rem;
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+}
+
+.app-input:focus {
+  background-color: var(--bg-input);
+  border-color: var(--accent);
+  color: var(--text-primary);
+  box-shadow: 0 0 0 0.15rem rgba(31, 58, 95, 0.15);
+}
+
+.dark .app-input:focus {
+  box-shadow: 0 0 0 0.15rem rgba(110, 160, 230, 0.22);
+}
+
+/* İlerleme çubuğu ve aşama ikonları */
+.app-progress-track {
+  height: 0.5rem;
+  background-color: var(--bg-progress-track);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.app-progress-fill {
+  height: 100%;
+  background-color: var(--accent-solid);
+  transition: width 0.5s ease;
+}
+
+.stage-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  font-size: 0.625rem;
+  flex-shrink: 0;
+  margin-top: 0.1rem;
+}
+
+.stage-icon-done {
+  background-color: var(--accent-solid);
+  color: #ffffff;
+}
+
+.stage-icon-error {
+  background-color: var(--warning-border);
+  color: #ffffff;
+}
+
+.stage-icon-pending {
+  border: 1px solid var(--border-default);
+}
+
+.stage-icon-running {
+  border: 2px solid var(--accent);
+  border-top-color: transparent;
+  animation: app-spin 0.75s linear infinite;
+}
+
+@keyframes app-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.thinking-pre {
+  max-height: 15rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-size: 0.6875rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* Açılır kapanır bölümler (<details>) */
+.app-collapsible {
+  border: 1px solid var(--border-default);
+  border-radius: 4px;
+  background-color: var(--bg-page);
+}
+
+.app-collapsible > summary {
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  background-color: var(--bg-surface);
+  border-radius: 4px;
+}
+
+.app-collapsible > summary::-webkit-details-marker {
+  display: none;
+}
+
+.app-collapsible .collapsible-chevron {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  transition: transform 0.2s ease;
+}
+
+.app-collapsible[open] .collapsible-chevron {
+  transform: rotate(180deg);
+}
+
+/* Tablolar */
+.app-table-wrapper {
+  border: 1px solid var(--border-default);
+  border-radius: 4px;
+  overflow-x: auto;
+}
+
+.app-table {
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--text-primary);
+  --bs-table-border-color: var(--border-default);
+  margin-bottom: 0;
+}
+
+.app-table thead tr,
+.app-table tr.app-table-total {
+  background-color: var(--bg-surface);
+}
+
+/* Hukuki terim ipuçları ve alıntılar */
+.app-term-underline {
+  text-decoration: underline dotted var(--text-subtle);
+  text-underline-offset: 2px;
+  cursor: help;
+}
+
+.app-term-icon {
+  font-size: 0.625rem;
+  color: var(--text-subtle);
+  cursor: help;
+}
+
+.app-blockquote {
+  border-left: 2px solid var(--border-default);
+  padding-left: 0.6rem;
+  margin-top: 0.25rem;
+  margin-bottom: 0;
+}
+
+.app-quote-mark {
+  background-color: var(--highlight-bg);
+  color: var(--text-primary);
+  padding: 0 0.15rem;
+  border-radius: 2px;
+}
+
+.decision-scroll-box {
+  position: relative;
+  max-height: 24rem;
+  overflow: auto;
+}
+
+.decision-link-btn {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-size: 0.75rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.decision-link-btn:hover {
+  opacity: 0.8;
+}
+
+/* Yazdırma / PDF */
+@media print {
+  :root,
+  .dark {
+    color-scheme: light;
+    --bg-page: #ffffff;
+    --bg-surface: #f6f7f9;
+    --bg-surface-hover: #ebeef3;
+    --bg-input: #ffffff;
+    --bg-progress-track: #e3e7ed;
+    --border-default: #d9dee5;
+    --text-primary: #1b2430;
+    --text-secondary: #566070;
+    --text-subtle: #8a93a0;
+    --accent: #1f3a5f;
+    --accent-solid: #1f3a5f;
+    --accent-solid-hover: #172c49;
+    --warning-bg: #fff6e5;
+    --warning-border: #c98a2e;
+    --warning-text: #4a3500;
+    --dev-note-text: #8a5a00;
+  }
+
+  body {
+    background-color: #ffffff !important;
+    color: #1b2430 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-container {
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .print-block {
+    break-inside: avoid;
+  }
+}

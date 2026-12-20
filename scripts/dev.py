@@ -1,9 +1,9 @@
-"""Backend (FastAPI/uvicorn) ve Frontend (Vite) servislerini tek terminalde başlatır.
+"""Backend (FastAPI/uvicorn) ve statik HTML/Bootstrap ön yüzünü tek terminalde başlatır.
 
 İlk çalıştırmada eksikse `.env` dosyasını oluşturur, Docker varsa PostgreSQL'i
-kaldırıp `alembic upgrade head` çalıştırır, `frontend/node_modules` yoksa
-`npm ci` ile bağımlılıkları kurar ve ardından API + Web arayüzünü tek pencerede
-birlikte çalıştırır. Ctrl+C her iki süreci de temiz biçimde kapatır.
+kaldırıp `alembic upgrade head` çalıştırır ve ardından hem API'yi hem de
+`frontend/` arayüzünü tek sunucu (uvicorn) üzerinden başlatır. Ctrl+C süreci
+temiz biçimde kapatır.
 
 Kullanım:
     python scripts/dev.py
@@ -27,13 +27,11 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
-FRONTEND_DIR = ROOT / "frontend"
 
 # ANSI renk kodları (yalnızca TTY'de kullanılır)
 _COLORS = {
     "setup": "\033[36m",  # cyan
     "api": "\033[32m",    # green
-    "web": "\033[35m",    # magenta
     "warn": "\033[33m",   # yellow
     "err": "\033[31m",    # red
     "reset": "\033[0m",
@@ -98,7 +96,6 @@ def parse_db_host_port(database_url: str | None) -> tuple[str, int]:
     """DATABASE_URL içinden (host, port) bilgisini çıkarır."""
     if not database_url:
         return ("127.0.0.1", 5432)
-    # SQLAlchemy sürücü sonekini (+psycopg gibi) urlparse için temizle
     normalized = database_url.replace("postgresql+psycopg://", "postgresql://", 1)
     parsed = urlparse(normalized)
     host = parsed.hostname or "127.0.0.1"
@@ -116,12 +113,6 @@ def wait_for_tcp(host: str, port: int, timeout: float = 20.0) -> bool:
         except OSError:
             time.sleep(0.5)
     return False
-
-
-def find_npm() -> str | None:
-    if os.name == "nt":
-        return shutil.which("npm.cmd") or shutil.which("npm")
-    return shutil.which("npm")
 
 
 def ensure_database(root: Path, env: dict[str, str]) -> None:
@@ -168,19 +159,6 @@ def ensure_database(root: Path, env: dict[str, str]) -> None:
         _log("setup", "Veritabanı hazır.")
 
 
-def ensure_frontend_deps(frontend_dir: Path, npm_exe: str, env: dict[str, str]) -> bool:
-    """`frontend/node_modules` yoksa bağımlılıkları kurar."""
-    if (frontend_dir / "node_modules").exists():
-        return True
-    _log("setup", "Frontend bağımlılıkları bulunamadı; npm ci çalıştırılıyor...")
-    cmd = [npm_exe, "ci"] if (frontend_dir / "package-lock.json").exists() else [npm_exe, "install"]
-    res = subprocess.run(cmd, cwd=frontend_dir, env=env, check=False)
-    if res.returncode != 0 and cmd[1] == "ci":
-        _log("warn", "npm ci başarısız oldu; npm install deneniyor...")
-        res = subprocess.run([npm_exe, "install"], cwd=frontend_dir, env=env, check=False)
-    return res.returncode == 0
-
-
 def build_api_command(host: str, port: int, reload: bool) -> list[str]:
     cmd = [
         sys.executable,
@@ -195,10 +173,6 @@ def build_api_command(host: str, port: int, reload: bool) -> list[str]:
     if reload:
         cmd.append("--reload")
     return cmd
-
-
-def build_web_command(npm_exe: str, port: int) -> list[str]:
-    return [npm_exe, "run", "dev", "--", "--port", str(port)]
 
 
 def _stream_output(proc: subprocess.Popen[str], tag: str) -> None:
@@ -251,13 +225,12 @@ def _spawn(cmd: list[str], cwd: Path, env: dict[str, str]) -> subprocess.Popen[s
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Backend (FastAPI) ve Frontend (Vite) sunucularını tek terminalde başlatır."
+        description="Backend (FastAPI) ve statik Bootstrap ön yüzünü tek terminalde başlatır."
     )
     parser.add_argument("--no-db", action="store_true", help="Docker DB ve Alembic adımlarını atla")
     parser.add_argument("--no-reload", action="store_true", help="Uvicorn --reload özelliğini kapat")
-    parser.add_argument("--api-host", default="127.0.0.1", help="API host adresi (varsayılan: 127.0.0.1)")
-    parser.add_argument("--api-port", type=int, default=8000, help="API portu (varsayılan: 8000)")
-    parser.add_argument("--web-port", type=int, default=5173, help="Frontend portu (varsayılan: 5173)")
+    parser.add_argument("--api-host", default="127.0.0.1", help="Sunucu host adresi (varsayılan: 127.0.0.1)")
+    parser.add_argument("--api-port", type=int, default=8000, help="Sunucu portu (varsayılan: 8000)")
     parser.add_argument("--open", dest="open_browser", action="store_true", help="Hazır olunca tarayıcıyı aç")
     return parser.parse_args(argv)
 
@@ -282,42 +255,23 @@ def main(argv: list[str] | None = None) -> int:
     if not args.no_db:
         ensure_database(ROOT, env)
 
-    npm_exe = find_npm()
-    if not npm_exe:
-        _log("err", "npm bulunamadı. Node.js kurulu olduğundan ve PATH'te yer aldığından emin olun.")
-        return 1
-
-    if not ensure_frontend_deps(FRONTEND_DIR, npm_exe, env):
-        _log("err", "Frontend bağımlılıkları kurulamadı.")
-        return 1
-
-    web_env = env.copy()
-    web_env.setdefault("VITE_API_BASE_URL", f"http://{args.api_host}:{args.api_port}")
-
     api_cmd = build_api_command(args.api_host, args.api_port, reload=not args.no_reload)
-    web_cmd = build_web_command(npm_exe, args.web_port)
+    base_url = f"http://{args.api_host}:{args.api_port}"
 
     _log("setup", "=" * 56)
-    _log("setup", f"Arayüz (Web) : http://localhost:{args.web_port}")
-    _log("setup", f"API          : http://{args.api_host}:{args.api_port}")
-    _log("setup", f"API Doküman  : http://{args.api_host}:{args.api_port}/docs")
+    _log("setup", f"Arayüz (Web) : {base_url}")
+    _log("setup", f"API          : {base_url}/api")
+    _log("setup", f"API Doküman  : {base_url}/docs")
     _log("setup", "Durdurmak için Ctrl+C tuşlarına basın.")
     _log("setup", "=" * 56)
 
     api_proc = _spawn(api_cmd, ROOT, env)
-    web_proc = _spawn(web_cmd, FRONTEND_DIR, web_env)
-
-    threads = [
-        threading.Thread(target=_stream_output, args=(api_proc, "api"), daemon=True),
-        threading.Thread(target=_stream_output, args=(web_proc, "web"), daemon=True),
-    ]
-    for t in threads:
-        t.start()
+    threading.Thread(target=_stream_output, args=(api_proc, "api"), daemon=True).start()
 
     if args.open_browser:
         def _open_when_ready() -> None:
-            if wait_for_tcp("localhost", args.web_port, timeout=15.0):
-                webbrowser.open(f"http://localhost:{args.web_port}")
+            if wait_for_tcp(args.api_host, args.api_port, timeout=15.0):
+                webbrowser.open(base_url)
 
         threading.Thread(target=_open_when_ready, daemon=True).start()
 
@@ -325,22 +279,16 @@ def main(argv: list[str] | None = None) -> int:
     try:
         while True:
             api_rc = api_proc.poll()
-            web_rc = web_proc.poll()
             if api_rc is not None:
-                _log("err", f"API süreci kapandı (çıkış kodu: {api_rc}).")
+                _log("err", f"Sunucu süreci kapandı (çıkış kodu: {api_rc}).")
                 exit_code = api_rc or 1
-                break
-            if web_rc is not None:
-                _log("err", f"Web süreci kapandı (çıkış kodu: {web_rc}).")
-                exit_code = web_rc or 1
                 break
             time.sleep(0.3)
     except KeyboardInterrupt:
         _log("setup", "Kapatılıyor...")
         exit_code = 0
     finally:
-        _terminate_tree(web_proc, "Web")
-        _terminate_tree(api_proc, "API")
+        _terminate_tree(api_proc, "Sunucu")
 
     return exit_code
 
