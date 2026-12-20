@@ -1,4 +1,4 @@
-# Her PR'da ve main'e her push'ta: Python birim testleri, ön yüz lint'i ve derlemesi.
+# Her PR'da ve main'e her push'ta: Python birim testleri ve statik ön yüz doğrulaması.
 # Veritabanı, Ollama ve .env gerekmez; entegrasyon testleri (tests/integration) çalıştırılmaz.
 name: CI
 
@@ -28,18 +28,17 @@ jobs:
         run: pytest -q tests/unit
 
   frontend:
-    name: Ön yüz lint ve derleme
+    name: Ön yüz doğrulama
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run build
+      - name: Statik dosyalar ve JS sözdizimi kontrolü
+        run: |
+          test -f frontend/index.html
+          test -f frontend/css/styles.css
+          for f in frontend/js/*.js; do
+            node --check "$f"
+          done

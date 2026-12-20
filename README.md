@@ -9,7 +9,7 @@ Trafik kazası tazminat davaları için RAG tabanlı emsal karar analizi ve tazm
 - **Veritabanı:** PostgreSQL 16 + pgvector (`docker compose`), SQLAlchemy ve Alembic
 - **Emsal araması:** bge-m3 gömme (vektör) ve PostgreSQL tam metin araması, RRF ile birleştirilir
 - **Dil modeli:** yerel Ollama (qwen3:8b); yalnızca kaynaklı özet için, tutar üretmez
-- **Ön yüz:** React + Vite + Tailwind CSS (aydınlık/karanlık tema)
+- **Ön yüz:** Saf HTML/CSS/JS + Bootstrap 5 (aydınlık/karanlık tema, FastAPI üzerinden sunulur)
 - **Hesap motoru:** `Decimal` ile deterministik hesap (TRH-2010/TRFH-2020, ZMSS Genel Şartları, Yargıtay yöntemi, harç, AAÜT)
 
 ## Mimari ilkeleri
@@ -78,7 +78,7 @@ make run                          # Arayüz: http://127.0.0.1:8000 · API: http:
 ## Testler ve CI
 - `pytest tests/unit`: veritabanı, Ollama veya `.env` gerekmez.
 - `tests/integration`: çalışan PostgreSQL ve `DATABASE_URL` ister; tanımlı değilse atlanır.
-- GitHub Actions (`.github/workflows/ci.yml`) her PR'da birim testlerini, ön yüz lint'ini ve derlemesini çalıştırır.
+- GitHub Actions (`.github/workflows/ci.yml`) her PR'da birim testlerini ve ön yüz doğrulamasını çalıştırır.
 
 ## Klasörler
-`configs/` deney ve varsayılan ayarlar · `prompts/` sürümlü prompt'lar · `data/` karar metinleri ve (Git dışı) ara çıktılar · `src/trafikrag/` kod · `frontend/` React + Vite ön yüz · `scripts/` indeksleme, yükleme ve geliştirme araçları · `docs/` veri hattı doğrulama notları · `tests/` birim ve entegrasyon testleri
+`configs/` deney ve varsayılan ayarlar · `prompts/` sürümlü prompt'lar · `data/` karar metinleri ve (Git dışı) ara çıktılar · `src/trafikrag/` kod · `frontend/` saf HTML/CSS/JS + Bootstrap 5 ön yüz · `scripts/` indeksleme, yükleme ve geliştirme araçları · `docs/` veri hattı doğrulama notları · `tests/` birim ve entegrasyon testleri
