@@ -76,3 +76,7 @@ def test_fastapi_serves_bootstrap_frontend_and_api() -> None:
     css = client.get("/css/styles.css")
     assert css.status_code == 200
     assert "--accent-solid" in css.text
+
+    js = client.get("/js/app.js")
+    assert js.status_code == 200
+    assert "streamAnalysis" in js.text

@@ -138,14 +138,15 @@ function el(tag, className = '', text = null) {
 }
 
 function createTerm(text, tip) {
+  if (!tip) {
+    return el('span', '', text);
+  }
   const wrap = el('span', 'd-inline-flex align-items-baseline gap-1');
   const label = el('span', 'app-term-underline', text);
-  if (tip) label.title = tip;
+  label.title = tip;
   const icon = el('span', 'app-term-icon', 'ⓘ');
-  if (tip) {
-    icon.title = tip;
-    icon.setAttribute('aria-label', tip);
-  }
+  icon.title = tip;
+  icon.setAttribute('aria-label', tip);
   icon.setAttribute('role', 'img');
   wrap.append(label, icon);
   return wrap;

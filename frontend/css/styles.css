@@ -430,6 +430,10 @@ h5,
     --warning-border: #c98a2e;
     --warning-text: #4a3500;
     --dev-note-text: #8a5a00;
+    --highlight-bg: #fff1c2;
+    --bs-body-bg: #ffffff;
+    --bs-body-color: #1b2430;
+    --bs-border-color: #d9dee5;
   }
 
   body {
