@@ -1,11 +1,11 @@
-"""Sonuç dağılımı, Wilson güven aralığı ve beklenen değer (risk/outcome_stats.py)."""
+"""Sonuç dağılımı ve Wilson güven aralığı (risk/outcome_stats.py)."""
 from __future__ import annotations
 
 import math
 from decimal import Decimal
 from typing import Any
 
-from trafikrag.calculation.parameters import round_currency, to_decimal
+from trafikrag.calculation.parameters import to_decimal
 from trafikrag.domain.facts import ExtractedFacts
 from trafikrag.extraction.validators import ALLOWED_OUTCOMES
 
@@ -121,21 +121,3 @@ def compute_outcome_stats(
         "probabilities": probabilities,
         "warnings": warnings,
     }
-
-
-def compute_expected_value(
-    net_compensation: Decimal | int | str,
-    total_costs: Decimal | int | str,
-    counter_attorney_fee: Decimal | int | str,
-    p_accept: Decimal | int | str,
-    p_reject: Decimal | int | str,
-) -> Decimal:
-    """Basit beklenen değer: BD = P_kabul * T_net - M_toplam - P_ret * V_karsi."""
-    t_net = to_decimal(net_compensation)
-    m_top = to_decimal(total_costs)
-    v_karsi = to_decimal(counter_attorney_fee)
-    p_kab = to_decimal(p_accept)
-    p_ret = to_decimal(p_reject)
-
-    bd = (p_kab * t_net) - m_top - (p_ret * v_karsi)
-    return round_currency(bd)

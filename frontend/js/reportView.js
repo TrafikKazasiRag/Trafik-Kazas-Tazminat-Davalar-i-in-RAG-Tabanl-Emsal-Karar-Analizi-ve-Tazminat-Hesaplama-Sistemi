@@ -24,6 +24,8 @@ const GENDER_LABELS = {
 const INCOME_BASIS_LABELS = {
   net: 'Net Gelir',
   brut: 'Brüt Gelir',
+  bilinmiyor: 'Bilinmiyor (asgari ücret)',
+  asgari: 'Asgari Ücret',
 };
 
 const RULE_VERSION_LABELS = {
@@ -852,11 +854,14 @@ export function renderReport(container, result, { apiBaseUrl, onPrint }) {
     ],
     [
       'Aylık Gelir',
-      caseSummary.monthly_income !== null && caseSummary.monthly_income !== undefined
-        ? `${formatCurrencyTR(caseSummary.monthly_income)} (${
-            INCOME_BASIS_LABELS[caseSummary.income_basis] || 'Belirtilmedi'
-          })`
-        : 'Belirtilmedi',
+      caseSummary.income_basis === 'bilinmiyor' &&
+      (caseSummary.monthly_income === null || caseSummary.monthly_income === undefined)
+        ? 'Bilinmiyor (net asgari ücret esas alındı)'
+        : caseSummary.monthly_income !== null && caseSummary.monthly_income !== undefined
+          ? `${formatCurrencyTR(caseSummary.monthly_income)} (${
+              INCOME_BASIS_LABELS[caseSummary.income_basis] || 'Belirtilmedi'
+            })`
+          : 'Belirtilmedi',
       true,
     ],
     [

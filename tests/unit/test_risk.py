@@ -8,7 +8,6 @@ from trafikrag.extraction.validators import ALLOWED_OUTCOMES
 from trafikrag.risk.outcome_stats import (
     LEVEL_CATEGORIES,
     OUTCOME_CATEGORIES,
-    compute_expected_value,
     compute_outcome_stats,
     wilson_confidence_interval,
 )
@@ -81,16 +80,3 @@ def test_wilson_interval_bounds():
     low, high = wilson_confidence_interval(0, 10)
     assert low == Decimal("0.0000")
     assert Decimal("0.20") < high < Decimal("0.30")
-
-
-def test_expected_value_hand_calculated():
-    """BD = 0.70 * 100.000 - 10.000 - 0.20 * 30.000 = 70.000 - 10.000 - 6.000 = 54.000,00 TL."""
-    bd = compute_expected_value(
-        net_compensation=Decimal("100000.00"),
-        total_costs=Decimal("10000.00"),
-        counter_attorney_fee=Decimal("30000.00"),
-        p_accept=Decimal("0.70"),
-        p_reject=Decimal("0.20"),
-    )
-    assert isinstance(bd, Decimal)
-    assert bd == Decimal("54000.00")

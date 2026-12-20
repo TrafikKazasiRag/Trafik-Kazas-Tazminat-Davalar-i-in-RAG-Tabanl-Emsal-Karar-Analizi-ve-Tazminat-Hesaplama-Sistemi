@@ -49,10 +49,30 @@ def test_analyze_empty_body_returns_422():
     assert response.status_code == 422
 
 
-def test_analyze_missing_seatbelt_for_driver_returns_422():
+def test_analyze_seatbelt_is_optional_for_driver():
     payload = {**VALID_PAYLOAD, "seatbelt_or_helmet": None}
     response = client.post("/api/analyze", json=payload)
-    assert response.status_code == 422
+    assert response.status_code == 200
+    assert response.json()["status"] == "success"
+
+
+def test_analyze_unfastened_seatbelt_adds_tbk52_warning():
+    payload = {**VALID_PAYLOAD, "seatbelt_or_helmet": False}
+    response = client.post("/api/analyze", json=payload)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "success"
+    assert any("TBK m. 52" in w for w in data["calculation_results"]["warnings"])
+
+
+def test_analyze_unknown_income_uses_minimum_wage_without_monthly_income():
+    payload = {**VALID_PAYLOAD, "monthly_income": None, "income_basis": "bilinmiyor"}
+    response = client.post("/api/analyze", json=payload)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "success"
+    assert Decimal(data["calculation_results"]["compensation"]["net_total"]) > 0
+    assert any("asgari" in w.lower() for w in data["calculation_results"]["warnings"])
 
 
 def test_analyze_pedestrian_does_not_require_seatbelt():

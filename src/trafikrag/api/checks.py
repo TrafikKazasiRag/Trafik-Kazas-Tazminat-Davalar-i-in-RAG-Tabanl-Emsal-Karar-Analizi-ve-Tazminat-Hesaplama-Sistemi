@@ -52,10 +52,23 @@ def high_income_warning(monthly_income: Decimal | None, income_basis: str | None
             "kaydı, vergi beyannamesi) arar; belgelenemeyen gelir için asgari ücret esas alınabilir.")
 
 
+def seatbelt_warning(victim_role: str | None, seatbelt_or_helmet: bool | None) -> str | None:
+    if victim_role == "yaya" or seatbelt_or_helmet is not False:
+        return None
+    return (
+        "Emniyet kemeri veya kask takılı olmadığı belirtildi. 6098 sayılı TBK m. 52 uyarınca "
+        "bu durum zarar görenin müterafik (ortak) kusuru sayılabilir ve yargılamada tazminattan "
+        "ayrıca hakkaniyet indirimi yapılmasına yol açabilir; bu indirim hâkimin takdirinde "
+        "olduğundan aşağıdaki aktüeryal hesaba otomatik yansıtılmamıştır."
+    )
+
+
 def input_checks(*, victim_role: str | None, age: int | None, monthly_income: Decimal | None,
-                 income_basis: str | None, params: dict | None = None) -> list[str]:
+                 income_basis: str | None, seatbelt_or_helmet: bool | None = None,
+                 params: dict | None = None) -> list[str]:
     checks = [
         driver_age_warning(victim_role, age),
         high_income_warning(monthly_income, income_basis, params),
+        seatbelt_warning(victim_role, seatbelt_or_helmet),
     ]
     return [c for c in checks if c]
