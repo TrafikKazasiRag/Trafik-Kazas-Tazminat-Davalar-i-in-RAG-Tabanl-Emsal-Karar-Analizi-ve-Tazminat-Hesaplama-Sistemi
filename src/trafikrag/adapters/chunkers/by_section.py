@@ -40,8 +40,11 @@ class BySectionChunker:
 
     def chunk(self, decision: Decision) -> list[Chunk]:
         result: list[Chunk] = []
+        next_part: dict[str, int] = {}  # aynı bölüm türü bir kararda tekrar edebilir; kimlikler çakışmasın
         for section in decision.sections:
-            for part, piece in enumerate(split_text(section.text, self.max_words)):
+            for piece in split_text(section.text, self.max_words):
+                part = next_part.get(section.kind, 0)
+                next_part[section.kind] = part + 1
                 result.append(
                     Chunk(
                         id=f"{decision.id}:{section.kind}:{part}",

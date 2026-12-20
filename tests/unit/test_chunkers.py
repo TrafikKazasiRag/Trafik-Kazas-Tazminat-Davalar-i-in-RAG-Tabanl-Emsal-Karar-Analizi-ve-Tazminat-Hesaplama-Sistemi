@@ -68,6 +68,18 @@ def test_topics_does_not_break_other_metadata():
 RAW = Path("data/raw/karar_03.txt")
 
 
+def test_repeated_section_kinds_get_unique_chunk_ids():
+    from trafikrag.domain.decision import Decision, Section
+
+    decision = Decision(
+        "k1", "c", "1", "2", "2020-01-01", "u",
+        [Section("olay", "a"), Section("gerekce", "b"), Section("hukum", "c"), Section("gerekce", "d")],
+    )
+    chunks = BySectionChunker().chunk(decision)
+    assert [c.id for c in chunks] == ["k1:olay:0", "k1:gerekce:0", "k1:hukum:0", "k1:gerekce:1"]
+    assert len({c.id for c in chunks}) == len(chunks)
+
+
 @pytest.mark.skipif(not RAW.exists(), reason="data/raw git'e girmez, yerelde çalışır")
 def test_real_decision_has_all_sections():
     d = load_decision(RAW)
