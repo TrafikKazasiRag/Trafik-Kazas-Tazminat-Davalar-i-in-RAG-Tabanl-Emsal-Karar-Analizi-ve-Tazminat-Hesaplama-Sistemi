@@ -75,27 +75,27 @@ class AnalyzeRequest(BaseModel):
         if self.case_type == "olum":
             return self
 
-        required_fields = (
+        required_fields = [
             ("accident_date", "Kaza tarihi"),
             ("accident_type", "Kaza oluş türü"),
             ("narrative", "Olay anlatımı"),
             ("age", "Yaş"),
             ("gender", "Cinsiyet"),
-            ("monthly_income", "Aylık gelir"),
             ("income_basis", "Gelir esası"),
             ("disability_rate", "Maluliyet oranı"),
             ("temporary_incapacity_months", "Geçici iş göremezlik süresi"),
             ("non_pecuniary_claim", "Manevi tazminat talebi"),
             ("victim_role", "Kazadaki konum"),
             ("plaintiff_fault", "Davacı kusur oranı"),
-        )
+        ]
+        if self.income_basis not in ("bilinmiyor", "asgari"):
+            required_fields.append(("monthly_income", "Aylık gelir"))
+
         missing: list[str] = []
         for attr, label in required_fields:
             val = getattr(self, attr)
             if val is None or (isinstance(val, str) and not val.strip()):
                 missing.append(label)
-        if self.victim_role != "yaya" and self.seatbelt_or_helmet is None:
-            missing.append("Emniyet kemeri / kask")
         if missing:
             raise ValueError(f"Hesaplama için zorunlu alanlar boş bırakılamaz: {', '.join(missing)}.")
         return self
@@ -267,8 +267,11 @@ def _response(
     if case_input.case_type != "olum":
         # girdi kontrolleri listenin başına: kullanıcının önce bunları görmesi gerekir
         warnings[:0] = input_checks(
-            victim_role=request.victim_role, age=case_input.age, monthly_income=case_input.monthly_income,
+            victim_role=request.victim_role,
+            age=case_input.age,
+            monthly_income=case_input.monthly_income,
             income_basis=case_input.income_basis,
+            seatbelt_or_helmet=request.seatbelt_or_helmet,
         )
 
     has_errors = len(errors) > 0

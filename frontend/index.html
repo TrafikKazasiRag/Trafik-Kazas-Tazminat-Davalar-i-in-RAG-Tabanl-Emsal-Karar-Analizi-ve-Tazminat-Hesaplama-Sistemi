@@ -363,7 +363,7 @@
                   Aylık gelir (TL)
                 </label>
                 <div class="app-help-text mb-2">
-                  Belgelenebilir aylık kazanç tutarı.
+                  Belgelenebilir aylık kazanç tutarı (gelir bilinmiyorsa boş bırakılabilir).
                 </div>
                 <input
                   id="monthly_income"
@@ -392,6 +392,7 @@
                   <option value="">Seçiniz</option>
                   <option value="net">Net Gelir</option>
                   <option value="brut">Brüt Gelir</option>
+                  <option value="bilinmiyor">Bilinmiyor (asgari ücret esas alınır)</option>
                 </select>
               </div>
             </div>
@@ -520,18 +521,17 @@
                   for="seatbelt_or_helmet"
                   class="form-label small fw-medium app-text-primary mb-0"
                 >
-                  Emniyet kemeri / kask
+                  Emniyet kemeri / kask (isteğe bağlı)
                 </label>
                 <div class="app-help-text mb-2">
-                  Kaza sırasında koruyucu ekipman kullanımı bilgisi.
+                  Kaza sırasında koruyucu ekipman kullanımı; takılı değilse müterafik kusur (TBK m. 52) uyarısı eklenir.
                 </div>
                 <select
                   id="seatbelt_or_helmet"
                   name="seatbelt_or_helmet"
-                  required
                   class="form-select form-select-sm app-input"
                 >
-                  <option value="">Seçiniz</option>
+                  <option value="">Belirtilmedi</option>
                   <option value="true">Takılıydı</option>
                   <option value="false">Takılı Değildi</option>
                 </select>

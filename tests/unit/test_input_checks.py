@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from trafikrag.api.checks import driver_age_warning, high_income_warning, input_checks
+from trafikrag.api.checks import driver_age_warning, high_income_warning, input_checks, seatbelt_warning
 from trafikrag.api.presentation import plain
 
 PARAMS = {"asgari_ucret": {"net": "28075.50", "brut": "33030.00"}}
@@ -28,10 +28,19 @@ def test_high_income_warning_threshold():
     assert high_income_warning(Decimal(150000), "asgari", PARAMS) is None
 
 
+def test_seatbelt_warning_only_when_unfastened_and_not_pedestrian():
+    text = seatbelt_warning("surucu", False)
+    assert text is not None and "TBK m. 52" in text
+    assert seatbelt_warning("yolcu", False) is not None
+    assert seatbelt_warning("surucu", True) is None
+    assert seatbelt_warning("surucu", None) is None
+    assert seatbelt_warning("yaya", False) is None
+
+
 def test_input_checks_collects_all():
     out = input_checks(victim_role="surucu", age=17, monthly_income=Decimal(150000), income_basis="net",
-                       params=PARAMS)
-    assert len(out) == 2
+                       seatbelt_or_helmet=False, params=PARAMS)
+    assert len(out) == 3
 
 
 def test_limit_warning_plain():

@@ -15,7 +15,6 @@ const REQUIRED_FIELDS = [
   ['narrative', 'Olayın kısa anlatımı'],
   ['age', 'Kaza tarihindeki yaş'],
   ['gender', 'Cinsiyet'],
-  ['monthly_income', 'Aylık gelir (TL)'],
   ['income_basis', 'Gelir esası'],
   ['disability_rate', 'Sürekli maluliyet oranı (%)'],
   ['temporary_incapacity_months', 'Geçici iş göremezlik (ay)'],
@@ -64,6 +63,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const victimRoleEl = document.getElementById('victim_role');
   const seatbeltWrapper = document.getElementById('seatbelt-field-wrapper');
   const seatbeltEl = document.getElementById('seatbelt_or_helmet');
+  const incomeBasisEl = document.getElementById('income_basis');
+  const monthlyIncomeEl = document.getElementById('monthly_income');
   const includeSummaryEl = document.getElementById('include_summary');
   const devThinkingWrapper = document.getElementById('dev-thinking-wrapper');
   const showThinkingEl = document.getElementById('show_thinking');
@@ -96,13 +97,23 @@ document.addEventListener('DOMContentLoaded', () => {
       seatbeltEl.value = '';
     }
 
+    const isUnknownIncome = incomeBasisEl.value === 'bilinmiyor';
+    monthlyIncomeEl.disabled = isUnknownIncome;
+    if (isUnknownIncome) {
+      monthlyIncomeEl.value = '';
+      monthlyIncomeEl.placeholder = 'Asgari ücret esas alınır';
+    } else {
+      monthlyIncomeEl.placeholder = '';
+    }
+
     // Zorunlu alan özelliklerini güncelle
     REQUIRED_FIELDS.forEach(([name]) => {
       if (name === 'case_type') return;
       const field = form.elements.namedItem(name);
       if (field) field.required = !isDeathCase;
     });
-    seatbeltEl.required = !isDeathCase && !isPedestrian;
+    monthlyIncomeEl.required = !isDeathCase && !isUnknownIncome;
+    seatbeltEl.required = false;
 
     // ?dev=1 geliştirici seçeneği
     const showDevOption = DEV_MODE && includeSummaryEl.checked;
@@ -114,6 +125,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   caseTypeEl.addEventListener('change', syncFormVisibility);
   victimRoleEl.addEventListener('change', syncFormVisibility);
+  incomeBasisEl.addEventListener('change', syncFormVisibility);
   includeSummaryEl.addEventListener('change', syncFormVisibility);
   syncFormVisibility();
 
@@ -134,11 +146,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const caseType = getFieldValue('case_type');
     const isDeathCase = caseType === 'olum';
     const victimRole = getFieldValue('victim_role');
+    const incomeBasis = getFieldValue('income_basis');
 
     if (!isDeathCase) {
       const checks = [...REQUIRED_FIELDS];
-      if (victimRole !== 'yaya') {
-        checks.push(['seatbelt_or_helmet', 'Emniyet kemeri / kask']);
+      if (incomeBasis !== 'bilinmiyor') {
+        checks.push(['monthly_income', 'Aylık gelir (TL)']);
       }
 
       const missingLabels = checks
@@ -193,8 +206,8 @@ document.addEventListener('DOMContentLoaded', () => {
       seatbelt_or_helmet: seatbeltVal,
       age: rawAge === '' ? null : Number(rawAge),
       gender: getFieldValue('gender') || null,
-      monthly_income: rawIncome === '' ? null : Number(rawIncome),
-      income_basis: getFieldValue('income_basis') || null,
+      monthly_income: incomeBasis === 'bilinmiyor' || rawIncome === '' ? null : Number(rawIncome),
+      income_basis: incomeBasis || null,
       non_pecuniary_claim: rawNonPecuniary === '' ? null : Number(rawNonPecuniary),
       disability_rate: rawDisability === '' ? null : Number(rawDisability) / 100,
       plaintiff_fault: rawFault === '' ? null : Number(rawFault) / 100,
