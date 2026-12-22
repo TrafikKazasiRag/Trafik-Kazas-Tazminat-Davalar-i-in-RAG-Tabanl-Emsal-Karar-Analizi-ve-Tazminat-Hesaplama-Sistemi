@@ -64,6 +64,10 @@ def main(argv: list[str]) -> int:
         print(__doc__)
         return 2
     config_path, questions_path = argv
+    for path in (config_path, questions_path):
+        if not Path(path).is_file():
+            print(f"Dosya bulunamadı: {path}", file=sys.stderr)
+            return 2
     container = build_container(config_path)
     k = container["config"].get("retrieval", {}).get("eval_k", DEFAULT_K)
     report = evaluate(build_retriever(container), load_questions(questions_path), k)

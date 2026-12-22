@@ -1,4 +1,5 @@
 EXP ?= default
+QUESTIONS ?= data/eval/questions.jsonl
 
 .PHONY: install db migrate index facts run dev test ingest eval
 
@@ -29,5 +30,7 @@ test:
 ingest:
 	python -m trafikrag.ingestion.runner --config configs/$(EXP).yaml
 
+# Örnek: make eval EXP=c_hybrid QUESTIONS=data/eval/questions.jsonl
+eval: EXP = a_naive
 eval:
-	python -m trafikrag.evaluation.run_eval --config configs/experiments/$(EXP).yaml
+	python -m trafikrag.evaluation.run_eval configs/experiments/$(EXP).yaml $(QUESTIONS)
