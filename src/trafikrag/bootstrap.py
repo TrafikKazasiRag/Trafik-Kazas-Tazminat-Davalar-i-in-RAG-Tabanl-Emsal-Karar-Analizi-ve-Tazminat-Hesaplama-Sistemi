@@ -29,7 +29,12 @@ def build_component(kind: str, cfg: dict):
     return module.build(cfg)
 
 
-def build_container(config_path: str | Path) -> dict:
+def build_container(config_path: str | Path, *, skip: set[str] | None = None) -> dict:
     cfg = load_config(config_path)
-    components = {k: build_component(k, cfg[k]) for k in ADAPTER_PACKAGES if k in cfg}
+    ignored = skip or set()
+    components = {
+        k: build_component(k, cfg[k])
+        for k in ADAPTER_PACKAGES
+        if k in cfg and k not in ignored
+    }
     return {"config": cfg, **components}
