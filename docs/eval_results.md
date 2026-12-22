@@ -10,35 +10,34 @@ Bu belge, 400 UYAP trafik kazası kararı üzerinde gerçekleştirilen **toplu L
 
 ## 1. Toplu LLM Bilgi Çıkarımı (`qwen3:8b`)
 
-Tüm 400 karar (`data/txt_dosyalar/karar_1.txt` – `karar_400.txt`) yerel Ollama `qwen3:8b` (`think=False`, yapılandırılmış JSON şema çıktısı) ile `scripts/extract_batch.py` üzerinden işlendi ve `scripts/load_facts.py` ile PostgreSQL `extracted_facts` tablosuna yüklendi.
+Tüm 400 karar (`data/txt_dosyalar/karar_1.txt` – `karar_400.txt`) yerel Ollama `qwen3:8b` (`think=False`, yapılandırılmış JSON şema çıktısı) ile `scripts/extract_batch.py` üzerinden 3 aşamalı olarak (hatalı kararlarda `num_predict` artırılarak) işlendi ve `scripts/load_facts.py` ile PostgreSQL `extracted_facts` tablosuna yüklendi.
 
-### Genel Çalıştırma Özeti
+### Aşama Bazlı Çalıştırma Özeti
 
-| Metrik | Değer |
-|---|---|
-| Toplam karar sayısı | 400 |
-| Başarılı çıkarım (`status="ok"`) | **310 (%77,5)** |
-| Hatalı çıkarım (`status="error"`) | 90 (%22,5) — tamamı `json çözülemedi` |
-| Karar başına ortalama süre | 33,14 sn |
-| Toplam işlem süresi | ~220,9 dk (~3 sa 41 dk) |
-| Veritabanına yüklenen (`extracted_facts`) | 400 (310 LLM çıkarımlı + 400 kural tabanlı sonuç) |
+| Aşama | Kapsam | `num_predict` | İşlenen | Başarılı (`ok`) | Hata (`error`) | Kurtarma Oranı |
+|---|---|---:|---:|---:|---:|---:|
+| 1. Tur (ilk geçiş) | 400 karar | 2000 | 400 | 310 | 90 | %77,5 |
+| 2. Tur (`--retry-errors`) | 90 hatalı karar | 4000 | 90 | 63 | 27 | **%70,0** |
+| 3. Tur (`--retry-errors`) | 27 hatalı karar | 8000 | 27 | 14 | 13 | **%51,9** |
+| **Toplam (Nihai)** | **400 karar** | — | — | **387 (%96,75)** | **13 (%3,25)** | — |
 
-> **Hata analizi:** 90 hatanın tamamı `json çözülemedi` kaynaklıdır; uzun karar metinlerinde `LocalLLM` varsayılan `num_predict=2000` sınırına takılarak kapanmamış JSON üretilmesinden kaynaklanır. `scripts/extract_batch.py --retry-errors` ile bu 90 karar daha yüksek `num_predict` veya farklı bir modelle (ör. Claude) yeniden denenebilir.
+- **Veritabanına yüklenen (`extracted_facts`):** 400 karar (387 LLM çıkarımlı + 400 kural tabanlı sonuç).
+- **Kalan 13 hatalı karar (`json çözülemedi`):** `karar_121`, `karar_127`, `karar_130`, `karar_173`, `karar_206`, `karar_217`, `karar_245`, `karar_280`, `karar_285`, `karar_296`, `karar_321`, `karar_359`, `karar_360`. Bu kararlarda kural tabanlı `outcome` bilgisi yine de veritabanına yüklüdür.
 
-### Doğrulanmış Alan Doluluk Oranları (310 Başarılı Karar İçinde)
+### Doğrulanmış Alan Doluluk Oranları (387 Başarılı Karar İçinde)
 
 Tüm alanlar `src/trafikrag/extraction/validators.py` tarafından karar metnindeki birebir alıntıyla doğrulanır; dayanağı metinde bulunmayan değerler temizlenir.
 
-| Alan | Dolu Karar | Oran (310 içinde) |
+| Alan | Dolu Karar | Oran (387 içinde) |
 |---|---|---|
-| En az 1 doğrulanmış kanıt alıntısı (`evidence`) | 302 | %97,4 |
-| Sürekli maluliyet oranı (`disability_rate`) | 225 | %72,6 |
-| Davalı kusur oranı (`defendant_fault`) | 205 | %66,1 |
-| Davacı kusur oranı (`plaintiff_fault`) | 183 | %59,0 |
-| Yaralanma türü (`injury_type`) | 176 | %56,8 |
-| En az 1 hükmedilen kalem (`awarded_items`) | 144 | %46,5 |
+| En az 1 doğrulanmış kanıt alıntısı (`evidence`) | 375 | %96,9 |
+| Sürekli maluliyet oranı (`disability_rate`) | 273 | %70,5 |
+| Davalı kusur oranı (`defendant_fault`) | 238 | %61,5 |
+| Davacı kusur oranı (`plaintiff_fault`) | 213 | %55,0 |
+| Yaralanma türü (`injury_type`) | 203 | %52,5 |
+| En az 1 hükmedilen kalem (`awarded_items`) | 166 | %42,9 |
 
-**Hükmedilen kalem dağılımı (144 karar):** `manevi_tazminat` (71), `surekli_isgoremezlik` (67), `gecici_isgoremezlik` (47), `diger` (19), `tedavi_gideri` (15), `bakici_gideri` (13).
+**Hükmedilen kalem dağılımı (166 karar):** `surekli_isgoremezlik` (84), `manevi_tazminat` (83), `gecici_isgoremezlik` (56), `diger` (20), `tedavi_gideri` (19), `bakici_gideri` (18).
 
 **Kural tabanlı sonuç (`outcome`) dağılımı (400 kararın tamamı):** `kismen_kabul` (139), `istinaf_reddi` (83), `belirsiz` (81), `kabul` (62), `ret` (32), `kaldirma` (2), `bozma` (1).
 
@@ -89,4 +88,4 @@ PostgreSQL veritabanı (`400` karar, `3.883` bölüm bazlı parça, Ollama `bge-
 3. **Sonraki adımlar:**
    - `data/eval/questions.jsonl` içindeki 28 senaryo ve `relevant_decision_ids` listesi elle doğrulanmalı.
    - `FlagEmbedding`/`torch` kurulu bir ortamda `d_rerank` ve tam `e_boost` ölçülüp bu tabloya eklenmeli.
-   - `scripts/extract_batch.py --retry-errors` ile JSON kesilmesi yaşanan 90 karar (daha yüksek `num_predict` veya Claude API ile) yeniden işlenip `scripts/load_facts.py` tekrar çalıştırılmalı.
+   - `scripts/extract_batch.py --retry-errors` ile kalan 13 karar istenirse farklı bir modelle (ör. Claude API) yeniden işlenip `scripts/load_facts.py` tekrar çalıştırılabilir.
