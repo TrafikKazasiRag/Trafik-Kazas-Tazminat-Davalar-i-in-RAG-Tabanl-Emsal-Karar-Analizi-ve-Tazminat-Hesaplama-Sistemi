@@ -78,6 +78,8 @@ make run                          # Arayüz: http://127.0.0.1:8000 · API: http:
 ## Testler ve CI
 - `pytest tests/unit`: veritabanı, Ollama veya `.env` gerekmez.
 - `tests/integration`: çalışan PostgreSQL ve `DATABASE_URL` ister; tanımlı değilse atlanır.
+- `make eval EXP=c_hybrid QUESTIONS=yol.jsonl`: bir deney ayarını soru setiyle ölçer. Soru seti Git'te yoktur; biçimi
+  `src/trafikrag/evaluation/run_eval.py` başında yazar.
 - GitHub Actions (`.github/workflows/ci.yml`) her PR'da birim testlerini ve ön yüz doğrulamasını çalıştırır.
 
 ## Klasörler

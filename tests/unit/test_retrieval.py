@@ -147,6 +147,14 @@ def test_run_eval_reports_metrics(tmp_path):
     assert report["mrr@3"] == 0.5
 
 
+def test_run_eval_missing_files_return_error(tmp_path, capsys):
+    config = tmp_path / "c.yaml"
+    config.write_text("{}", encoding="utf-8")
+    missing = str(tmp_path / "yok.jsonl")
+    assert run_eval.main([str(config), missing]) == 2
+    assert missing in capsys.readouterr().err
+
+
 def test_run_eval_rejects_bad_question_file(tmp_path):
     bad = tmp_path / "bad.jsonl"
     bad.write_text(json.dumps({"query": "x"}) + "\n", encoding="utf-8")
