@@ -65,6 +65,10 @@ def main(argv: list[str]) -> int:
         print(__doc__)
         return 2
     config_path, questions_path = argv
+    for path in (config_path, questions_path):
+        if not Path(path).is_file():
+            print(f"Dosya bulunamadı: {path}", file=sys.stderr)
+            return 2
     load_env_file()
     container = build_container(config_path, skip={"llm"})
     k = container["config"].get("retrieval", {}).get("eval_k", DEFAULT_K)
