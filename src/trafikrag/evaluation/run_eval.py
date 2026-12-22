@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 from trafikrag.bootstrap import build_container
+from trafikrag.env import load_env_file
 from trafikrag.evaluation.metrics import hit_rate, mean, ndcg, reciprocal_rank
 from trafikrag.retrieval.retriever import Retriever, build_retriever
 
@@ -68,7 +69,8 @@ def main(argv: list[str]) -> int:
         if not Path(path).is_file():
             print(f"Dosya bulunamadı: {path}", file=sys.stderr)
             return 2
-    container = build_container(config_path)
+    load_env_file()
+    container = build_container(config_path, skip={"llm"})
     k = container["config"].get("retrieval", {}).get("eval_k", DEFAULT_K)
     report = evaluate(build_retriever(container), load_questions(questions_path), k)
     print(json.dumps(report, ensure_ascii=False, indent=2))

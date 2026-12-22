@@ -114,9 +114,11 @@ def main(argv: list[str] | None = None) -> int:
         retriever = build_bm25_retriever(args.bm25)
     else:
         from trafikrag.bootstrap import build_container
+        from trafikrag.env import load_env_file
         from trafikrag.retrieval.retriever import build_retriever
 
-        retriever = build_retriever(build_container(args.config))
+        load_env_file()
+        retriever = build_retriever(build_container(args.config, skip={"llm"}))
     report = evaluate_outcome(retriever, load_questions(args.questions), args.k)
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0
