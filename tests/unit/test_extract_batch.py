@@ -60,6 +60,10 @@ def test_default_cache_dir_matches_load_facts_default() -> None:
     assert mod.default_cache_dir("local", "qwen3:8b") == Path("data/interim/facts/local_qwen3_8b")
     assert mod.default_cache_dir("local", None) == Path("data/interim/facts/local_qwen3_8b")
 
+    llm, model_name = mod.build_llm("local", "qwen3:8b", num_predict=4000)
+    assert model_name == "qwen3:8b"
+    assert llm.num_predict == 4000
+
 
 def test_run_batch_writes_loading_compatible_records_and_resumes(tmp_path: Path) -> None:
     mod = _load_module()

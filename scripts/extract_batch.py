@@ -49,10 +49,10 @@ def default_cache_dir(backend: str, model: str | None) -> Path:
     return DEFAULT_FACTS_ROOT / f"{backend}_{sanitize_model_name(effective_model)}"
 
 
-def build_llm(backend: str, model: str | None) -> tuple[LLM, str]:
+def build_llm(backend: str, model: str | None, *, num_predict: int | None = None) -> tuple[LLM, str]:
     if backend == "local":
         effective = model or DEFAULT_LOCAL_MODEL
-        return LocalLLM(model=effective), effective
+        return LocalLLM(model=effective, num_predict=num_predict), effective
     if backend == "claude":
         llm = ClaudeLLM(model=model) if model else ClaudeLLM()
         return llm, getattr(llm, "model", model or "claude")
@@ -173,6 +173,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help="Önceden status='error' olarak kaydedilmiş kararları yeniden dene",
     )
+    parser.add_argument(
+        "--num-predict",
+        type=int,
+        default=None,
+        help="Yerel Ollama için maksimum çıktı token sınırı (varsayılan: 2000)",
+    )
     return parser.parse_args(argv)
 
 
@@ -185,7 +191,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     cache_dir = args.cache_dir or default_cache_dir(args.backend, args.model)
-    llm, model_name = build_llm(args.backend, args.model)
+    llm, model_name = build_llm(args.backend, args.model, num_predict=args.num_predict)
 
     print(
         f"Toplu çıkarım başlıyor: backend={args.backend}, model={model_name}, "

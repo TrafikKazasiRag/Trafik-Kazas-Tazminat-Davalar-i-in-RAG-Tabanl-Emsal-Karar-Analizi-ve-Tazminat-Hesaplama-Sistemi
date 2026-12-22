@@ -18,16 +18,24 @@ THINK_NUM_PREDICT = 5000  # düşünme token'ları da bu sınıra sayılır
 
 
 class LocalLLM:
-    def __init__(self, model: str = DEFAULT_MODEL, url: str = DEFAULT_URL, timeout: int = 600):
+    def __init__(
+        self,
+        model: str = DEFAULT_MODEL,
+        url: str = DEFAULT_URL,
+        timeout: int = 600,
+        num_predict: int | None = None,
+    ):
         self.model = model
         self.url = url
         self.timeout = timeout
+        self.num_predict = num_predict
 
     def _payload(self, prompt: str, system: str | None, json_schema: dict | None, think: bool, stream: bool) -> dict:
         messages = []
         if system:
             messages.append({"role": "system", "content": system})
         messages.append({"role": "user", "content": prompt})
+        default_predict = THINK_NUM_PREDICT if think else DEFAULT_NUM_PREDICT
         payload = {
             "model": self.model,
             "messages": messages,
@@ -36,7 +44,7 @@ class LocalLLM:
             "options": {
                 "temperature": 0,
                 "num_ctx": 16384,
-                "num_predict": THINK_NUM_PREDICT if think else DEFAULT_NUM_PREDICT,
+                "num_predict": self.num_predict if self.num_predict is not None else default_predict,
             },
         }
         if json_schema is not None:
