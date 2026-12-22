@@ -44,19 +44,29 @@ def test_build_reads_config():
 def test_build_facts_outcome_from_rules_overrides_llm():
     llm = {"decision_id": "x", "plaintiff_fault": 0.3, "outcome": "ret",
            "evidence": {"plaintiff_fault": "%30 kusurlu", "outcome": "uydurma"}, "bilinmeyen_alan": 1}
-    facts = build_facts("karar_1", HUKUM_KISMEN, llm)
+    facts = build_facts("karar_1", "Davacının %30 kusurlu olduğu anlaşılmıştır.\n" + HUKUM_KISMEN, llm)
     assert facts.decision_id == "karar_1"
     assert facts.outcome == "kismen_kabul"
     assert facts.plaintiff_fault == 0.3
     assert facts.evidence == {"plaintiff_fault": "%30 kusurlu"}
 
 
+def test_build_facts_revalidates_cached_values():
+    """Eski doğrulayıcıdan geçmiş önbellek değeri, yüklenirken güncel kurallarla yeniden denetlenir."""
+    text = "Davacının %40 oranında malul kaldığı anlaşılmıştır.\n" + HUKUM_KISMEN
+    evidence = {"disability_rate": "Davacının %40 oranında malul kaldığı"}
+    assert build_facts("k", text, {"disability_rate": 0.1, "evidence": dict(evidence)}).disability_rate is None
+    assert build_facts("k", text, {"disability_rate": 0.4, "evidence": dict(evidence)}).disability_rate == 0.4
+
+
 def test_collect_facts_uses_only_ok_batch_records(tmp_path):
     raw, cache = tmp_path / "raw", tmp_path / "cache"
     raw.mkdir(); cache.mkdir()
     for i in (1, 2, 3):
-        (raw / f"karar_{i}.txt").write_text(HUKUM_KISMEN, encoding="utf-8")
-    (cache / "karar_1.json").write_text(json.dumps({"status": "ok", "facts": {"disability_rate": 0.2}}))
+        (raw / f"karar_{i}.txt").write_text("Davacının %20 oranında malul kaldığı anlaşılmıştır.\n" + HUKUM_KISMEN,
+                                            encoding="utf-8")
+    (cache / "karar_1.json").write_text(json.dumps({"status": "ok", "facts": {
+        "disability_rate": 0.2, "evidence": {"disability_rate": "%20 oranında malul"}}}))
     (cache / "karar_2.json").write_text(json.dumps({"status": "json_hatasi", "facts": {"disability_rate": 0.9}}))
     facts, with_llm = collect_facts(["karar_1", "karar_2", "karar_3", "karar_yok"], raw, cache)
     assert [f.decision_id for f in facts] == ["karar_1", "karar_2", "karar_3"]
