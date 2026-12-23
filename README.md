@@ -55,9 +55,9 @@ make run                          # Arayüz: http://127.0.0.1:8000 · API: http:
 ```
 
 - `extracted_facts` tablosu `decisions`'a bağlıdır (FK); `make facts` indekslemeden sonra çalıştırılır.
-- Kararlardan dil modeliyle kusur, maluliyet ve hükmedilen kalem çıkarımı şimdilik yalnızca örnek kararlarda yapıldı;
-  diğer kararlarda emsal kartı sonuç, ilgili kesit ve tam metinle gösterilir. Sonuç (kabul/ret) bilgisi kural tabanlıdır
-  ve 400 kararın tamamında vardır.
+- Kusur, maluliyet ve hükmedilen kalemler 400 kararın 387'sinden yerel dil modeliyle çıkarıldı (`scripts/extract_batch.py`,
+  ölçümler: `docs/eval_results.md`). Çıktı Git'te yoktur ve değerler elle kontrol edilmedi. Çıkarım yoksa emsal kartı sonuç,
+  ilgili kesit ve tam metinle gösterilir. Sonuç bilgisi kural tabanlıdır; 81 kararda belirlenememiştir (`belirsiz`).
 - Veritabanı, `DATABASE_URL` veya Ollama yoksa `/api/analyze` yalnızca hesapla ve bir uyarıyla döner.
 - Kaynaklı özet yerel modelle yaklaşık 1,5-3,5 dakika sürer; istekte `"include_summary": false` ile kapatılabilir.
 
@@ -83,4 +83,4 @@ make run                          # Arayüz: http://127.0.0.1:8000 · API: http:
 - GitHub Actions (`.github/workflows/ci.yml`) her PR'da birim testlerini ve ön yüz doğrulamasını çalıştırır.
 
 ## Klasörler
-`configs/` deney ve varsayılan ayarlar · `prompts/` sürümlü prompt'lar · `data/` karar metinleri ve (Git dışı) ara çıktılar · `src/trafikrag/` kod · `frontend/` saf HTML/CSS/JS + Bootstrap 5 ön yüz · `scripts/` indeksleme, yükleme ve geliştirme araçları · `docs/` veri hattı doğrulama notları · `tests/` birim ve entegrasyon testleri
+`configs/` deney ve varsayılan ayarlar · `prompts/` sürümlü prompt'lar · `data/` karar metinleri ve (Git dışı) ara çıktılar · `src/trafikrag/` kod · `frontend/` saf HTML/CSS/JS + Bootstrap 5 ön yüz · `scripts/` indeksleme, yükleme ve geliştirme araçları · `docs/` veri hattı doğrulama ve değerlendirme sonuçları · `tests/` birim ve entegrasyon testleri
