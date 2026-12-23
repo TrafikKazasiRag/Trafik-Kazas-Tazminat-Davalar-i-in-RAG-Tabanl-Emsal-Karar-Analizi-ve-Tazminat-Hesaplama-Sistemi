@@ -3,7 +3,8 @@
 Her karar için bir ExtractedFacts üretilir:
 - Sonuç (outcome) her zaman kural tabanlı detect_outcome ile hüküm bölümünden okunur; LLM'e sorulmaz.
 - extract_batch önbelleğinde o karar için başarılı (status "ok") bir kayıt varsa kusur, maluliyet, yaralanma,
-  hükmedilen kalemler ve dayanak alıntıları oradan alınır. Yoksa yalnızca sonuç dolu olur.
+  hükmedilen kalemler ve dayanak alıntıları oradan alınır ve güncel doğrulayıcıdan yeniden geçirilir;
+  böylece doğrulama kuralları değişince LLM'i tekrar çalıştırmak gerekmez. Yoksa yalnızca sonuç dolu olur.
 Böylece toplu çıkarım bitmeden de sonuç dağılımı bütün kararlar üzerinden hesaplanabilir; çıkarım
 ilerledikçe yükleme yeniden çalıştırılır (upsert).
 """
@@ -14,6 +15,8 @@ from dataclasses import fields
 from pathlib import Path
 
 from trafikrag.domain.facts import ExtractedFacts
+from trafikrag.extraction.validators import validate_facts
+from trafikrag.ingestion.steps.clean import clean_text
 from trafikrag.ingestion.steps.topic_filter import detect_outcome
 
 FACT_FIELDS = {f.name for f in fields(ExtractedFacts)}
@@ -35,8 +38,12 @@ def build_facts(decision_id: str, raw_text: str, batch_facts: dict | None = None
     data = {k: v for k, v in (batch_facts or {}).items() if k in FACT_FIELDS}
     data["decision_id"] = decision_id
     facts = ExtractedFacts(**data)
-    facts.outcome = None if outcome == "belirsiz" else outcome
+    facts.outcome = None
+    facts.awarded_items = dict(facts.awarded_items or {})
     facts.evidence = {k: v for k, v in (facts.evidence or {}).items() if k != "outcome"}
+    if batch_facts:
+        facts, _ = validate_facts(facts, clean_text(raw_text))
+    facts.outcome = None if outcome == "belirsiz" else outcome
     return facts
 
 
